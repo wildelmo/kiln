@@ -23,6 +23,17 @@ export function busterGeo() {
   g.mat(BR).at(0, .012, .082).ball(.024, { seg: 16, rows: 10 }).end(); for (const z of [-.02, -.088, -.156]) seat(g, z, .048, .025); grip(g, .068); guard(g, -.020, .018);
   g.mat(CORK).at(0, -.036, -.13, -PI / 2).lathe([[.016, -.06], [.021, -.055], [.022, .06], [.016, .065]], { seg: 16, smooth: 10 }); brassRing(g, -.06, .024, .012); brassRing(g, .066, .024, .012); g.end(); return g.build();
 }
+// a fat teapot with five spouts
+export function kettleGeo() {
+  const g = new Geo(); g.at(0, .02, .01, -PI / 2); g.mat({ body: '#fdf6e6', glaze: '#d9731c', rough: .18, uvs: 5 }).lathe([[0, -.086], [.05, -.08], [.074, -.03], [.078, .02], [.062, .07], [.045, .09], [0, .092]], { seg: 32, smooth: 26, d: (a, y) => (Math.sin(a * 5) * .014 + .012 - y) * 60, gold: .5 }); brassRing(g, .088, .052, .014); brassRing(g, -.078, .052, .012);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2, x = Math.sin(a) * .030, z = Math.cos(a) * .030; g.mat({ body: '#e9dfca', glaze: '#d9731c', rough: .2, uvs: 7 }).at(x, 0, z).lathe([[.012, .08], [.0125, .24], [.0165, .30], [.0125, .302], [.010, .28], [0, .2]], { seg: 14, smooth: 12, d: (b, y) => (y - .25) * 300 }).end(); } brassRing(g, .20, .046, .012); g.end();
+  g.mat(BR).at(0, .105, .012).ball(.014, { seg: 12, rows: 8 }).end(); g.tube([[0, .085, -.05, .007], [0, .135, -.03, .007], [0, .145, .03, .007], [0, .085, .075, .007]], { seg: 8, sub: 18 }); grip(g, .062); guard(g, -.052, .012); return g.build();
+}
+// a storage jar with a grip on it
+export function mortarGeo() {
+  const g = new Geo(); g.at(0, .02, .05, -PI / 2); g.mat({ body: '#e9dfca', glaze: '#1f8a5a', rough: .16, uvs: 5 }).lathe([[.03, -.05], [.055, -.045], [.072, .02], [.082, .12], [.072, .22], [.058, .27], [.060, .29], [.080, .325], [.074, .335]], { seg: 36, smooth: 30, gold: .6, d: (a, y) => (y - .10 + Math.sin(a * 7) * .02) * 60 }); g.mat({ body: '#0a0605', rough: .9 }).lathe([[.073, .333], [.052, .29], [.05, .2], [0, .12]], { seg: 24, smooth: 10 }); brassRing(g, -.045, .056, .014); brassRing(g, .275, .062, .012); g.end();
+  grip(g, .072); guard(g, -.045, .02); g.mat(BR).at(0, .015, .10).ball(.024, { seg: 14, rows: 9 }).end(); return g.build();
+}
 const LEATHER = { body: '#43291a', rough: .62, uvs: 9 };
 export function handGeo(side, pose) { // side -1 left. fingers along -Z, palm toward the body's midline
   const g = new Geo(), c = pose === 'open' ? .22 : pose === 'grip' ? 1.35 : 1.25; g.at(0, 0, 0, 0, 0, 0, [side, 1, 1]);

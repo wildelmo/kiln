@@ -40,7 +40,8 @@ const BANK = {
   toss: [2, .4, .05, (s, o) => s.hiss(o, 'bandpass', 700, 2400, .22, .9, 2)],
   flap: [3, .3, .05, (s, o) => { s.hiss(o, 'bandpass', 500, 1400, .09, .7, 1.2, 0, .03); s.clink(o, 1500 + R() * 500, .05, .05, .02); }],
   winch: [1, 1.6, .3, (s, o) => { for (let i = 0; i < 9; i++) { s.clink(o, 240 + (i % 2) * 60, .22, .07, i * .16); s.hiss(o, 'lowpass', 700, 300, .07, .5, 1, i * .16); } }],
-  wave: [1, 1.6, .5, melody([0, 7, 12, 15])], win: [1, 2.2, .5, melody([0, 4, 7, 12, 16, 19, 24])], lose: [1, 2, .5, melody([12, 8, 5, 0, -7])], up: [1, 1.6, .5, melody([0, 5, 9, 12])],
+  wave: [1, 1.6, .5, melody([0, 7, 12, 15])], win: [1, 2.2, .5, melody([0, 4, 7, 12, 16, 19, 24])], lose: [1, 2, .5, melody([12, 8, 5, 0, -7])], up: [1, 1.6, .5, melody([0, 5, 9, 12])], drop: [1, 1, .5, melody([12, 19])],
+  kettle: [3, .35, .12, (s, o) => { s.tone(o, 420, 110, .08, .8, 'triangle'); s.hiss(o, 'bandpass', 3000, 900, .06, .8, .9); }],
 };
 
 export class AudioKit {
@@ -61,7 +62,7 @@ export class AudioKit {
     this.stopped = false; if (this.ctx) { this.ctx.resume(); return; }
     const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); C.resume();
     this.master = C.createGain(); this.master.gain.value = .8; const lim = C.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12; this.master.connect(lim).connect(C.destination);
-    this.sfx = C.createGain(); this.sfx.gain.value = .85; this.sfx.connect(this.master); this.mus = C.createGain(); this.mus.gain.value = .9; this.mus.connect(this.master);
+    this.sfx = C.createGain(); this.sfx.gain.value = .85; this.sfx.connect(this.master); this.mus = C.createGain(); this.mus.gain.value = this.level(); this.mus.connect(this.master);
     const s = C.createBufferSource(); s.buffer = this.noise; s.loop = true; const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; this.bed = C.createGain(); this.bed.gain.value = .045; s.connect(f).connect(this.bed).connect(this.master); s.start(); // sea, or the roar of the fire
     this.on = true; this.track(this.want); clearInterval(this.timer); this.timer = setInterval(() => this.mix(), 120);
   }
@@ -80,7 +81,9 @@ export class AudioKit {
       this.playing = { name, src, g, out }; this.mix();
     } catch (e) { delete this.tracks[name]; console.warn('music', name, e.message); }
   }
-  music(on) { if (this.on) this.mus.gain.setTargetAtTime(on ? .9 : .25, this.ctx.currentTime, .1); }
+  level() { return this.quiet ? 0 : this.low ? .2 : .62; }
+  music(on) { this.low = !on; if (this.on) this.mus.gain.setTargetAtTime(this.level(), this.ctx.currentTime, .1); }
+  tunes(on) { this.quiet = !on; this.music(!this.low); }
   mute(m) { this.muted = m; if (this.on) this.master.gain.setTargetAtTime(m ? 0 : .8, this.ctx.currentTime, .03); }
   stop() { this.stopped = true; this.ctx?.suspend(); }
   listen(p, f, u) {
@@ -97,6 +100,8 @@ export class AudioKit {
   }
   gate(k, ms) { const t = performance.now(); if (!this.on || t - (this.last[k] || 0) < ms) return false; this.last[k] = t; return true; }
   pistol() { this.play('pistol', null, .55, .97 + R() * .06, 2); }
+  kettle() { this.play('kettle', null, .5, .95 + R() * .1, 2); }
+  mortar() { this.play('shotgun', null, .9, .7, 2); }
   shotgun() { this.play('shotgun', null, .85, 1, 2); }
   dry() { if (this.gate('dry', 90)) this.play('dry', null, .4); }
   reload() { this.play('reload', null, .5); }

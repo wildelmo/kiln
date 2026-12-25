@@ -254,7 +254,7 @@ const SKY = /* glsl */`
     vec3 c=mix(vec3(.34,.66,1.05),vec3(.055,.27,.88),pow(smoothstep(0.,.55,y),.62));
     c=mix(c,vec3(.02,.11,.55),smoothstep(.4,1.,y));
     float sd=max(dot(d,sun),0.), az=.5+.5*dot(normalize(d.xz+1e-4),normalize(sun.xz));
-    vec3 e=mix(vec3(1.35,.52,.20),vec3(.62,.24,.40),smoothstep(0.,.22,y)); e=mix(mix(vec3(.50,.30,.52),vec3(.34,.22,.48),smoothstep(0.,.2,y)),e,az); e=mix(e,vec3(.05,.07,.26),smoothstep(.10,.75,y));
+    vec3 e=mix(vec3(1.7,.50,.10),vec3(.58,.16,.30),smoothstep(0.,.20,y)); e=mix(mix(vec3(.34,.16,.36),vec3(.16,.11,.36),smoothstep(0.,.2,y)),e,az); e=mix(e,vec3(.025,.035,.20),smoothstep(.10,.55,y));
     c=mix(c,e,dusk);
     c+=vec3(1.,.82,.55)*(.5*pow(sd,60.)+.10*pow(sd,8.));
     // cumulus: billowed noise on a curved shell, lit by sampling toward the sun
@@ -267,12 +267,12 @@ const SKY = /* glsl */`
     float den2=fbm(q*1.15+vec3(3.,0.,1.))*.78+(1.-abs(fbm(q*2.6+9.)*2.-1.))*.26;
     float lit=clamp(.62+(den-den2)*4.6,0.,1.);
     vec3 cc=mix(vec3(.60,.72,.92),vec3(1.75,1.66,1.52),lit);
-    cc=mix(cc,mix(vec3(.34,.20,.40),mix(vec3(.95,.42,.36),vec3(2.1,.95,.38),az),lit),dusk);
+    cc=mix(cc,mix(vec3(.15,.09,.27),mix(vec3(.55,.22,.36),vec3(2.0,.66,.18),az),lit*mix(1.,.45,smoothstep(.1,.6,d.y))),dusk);
     cc+=vec3(1.,.8,.5)*pow(sd,10.)*.5;
     cov*=1.-.55*smoothstep(.45,.85,d.y); c=mix(c,cc,cov*.96);
     // wisps
     float w=smoothstep(.5,.78,fbm(vec3(p.x*1.1,p.z*4.2,2.)))*smoothstep(.12,.4,d.y)*.35;
-    c=mix(c,vec3(1.25,1.3,1.4),w*(1.-cov));
+    c=mix(c,mix(vec3(1.25,1.3,1.4),vec3(.9,.34,.24),dusk),w*(1.-cov));
     if(d.y<0.) c=mix(mix(vec3(.30,.66,.80),vec3(.9,.42,.30),dusk),mix(vec3(.02,.24,.32),vec3(.03,.10,.22),dusk),smoothstep(0.,-.35,d.y));
     return c;
   }`;

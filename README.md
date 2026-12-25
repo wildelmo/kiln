@@ -17,13 +17,15 @@ Play: https://wildelmo.github.io/kiln/ (open it in the Quest browser and press *
 | | Headset | Mouse |
 |---|---|---|
 | Shoot | Trigger, gun hand | Left click |
-| Pull a flying shard to your hand, release to throw | Grip, free hand | Hold right mouse or E |
+| Throw the boomerang | Squeeze grip or trigger on the free hand, swing, let go. It comes back by itself | Right mouse or E |
 | Reload | Grip on the gun hand, flick the gun upward, or run dry | R |
-| Switch guns (from wave 4) | A or X | Q |
-| Menu: resume, reset view, restart, floor height, gun hand, sound, level, skill, exit | B or Y | Esc or P |
+| Next gun | A or X | Q |
+| Menu: resume, reset view, restart, floor height, gun hand, sound, music, level, skill, exit | B or Y | Esc or P |
 | Swap gun hand | Pull the other trigger on the title screen | |
 
-One rule covers every enemy: **whatever glows is about to attack. Hit it first.** Solid blue pots stop bullets until a thrown shard or a close blunderbuss blast cracks them. Red pots explode and take their neighbours along. A glob of glaze can be caught with the free hand and thrown back.
+One rule covers every enemy: **whatever glows is about to attack. Hit it first.** Solid blue pots stop bullets until the boomerang, an explosion or a close blunderbuss blast cracks them. Red pots explode and take their neighbours along.
+
+Kills drop floating jars. Shoot one, or catch it with the boomerang: kettle gun, jar cannon, triple shot, three boomerangs, shield, slow time, extra life. Twice a level you pick one of three upgrades that last the whole run.
 
 ## How it is built
 
@@ -37,6 +39,7 @@ Geometry, textures, sky and sound effects are generated in code when the page lo
 - `src/levels.js` waves and rules per level, `src/stage.js` the ground the current level stands on
 - `src/game.js` creature behaviour, waves, scoring
 - `src/bosses.js` the four bosses after the harbour
+- `src/bonus.js` boomerang, power-ups, upgrades
 - `src/gear.js`, `src/fx.js`, `src/audio.js`, `src/main.js` guns and hands, effects, sound, input and VR
 
 Tuning in the address bar: `?res=1.2` render scale, `?hz=72` refresh rate, `?fov=1` foveation (0 to 1).

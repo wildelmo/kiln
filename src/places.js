@@ -165,5 +165,6 @@ export const PLACES = [
       swift: (a) => [Math.sin(a) * 6, 8, -24], perch: (a) => { const k = Math.round((Math.abs(a) * 7) % 1 * 2) - 1; return [Math.sign(a || 1) * 8.75, (STAGE.stop >= 4 || k < 0 ? -2.2 : k * SH), -1.5 - Math.abs(a) * 7]; } } },
   { sun: DAY, isle: [-34, -27, 62], build: works, stage: { sea: null, ground: 22, vats: VATS, hound: (s) => [s * 15.5, 0, -14.5], bull: () => [0, 0, -19], perch: null } },
   { sun: [-.25, .55, -.80], sunC: [4.6, 1.75, .50], lo: [1.15, .36, .09], hi: [.30, .14, .13], fog: [.42, .10, .02, .9], isle: null, build: furnace, stage: { sea: -1.9, lava: true, hound: (s) => [s * 13.6, .1, -9.2], bull: () => [-7.5, .1, -15.5], swift: (a) => [Math.sin(a) * 20, 14, -20] } },
-  { sun: [-.70, .30, -.46], sunC: [4.4, 2.15, .95], lo: [.50, .30, .30], hi: [.42, .40, .78], fog: [.62, .30, .34, 1], dusk: 1, isle: [-80, -35, 80], build: terrace, stage: { sea: null, ground: 16, asleep: true, hound: (s) => [s * 14.6, 1, -5], bull: () => [0, -.4, -14] } },
+  // sunset to match the last concept painting. dusk: .55 with sunC [4.4, 2.15, .95], hi [.42, .40, .78] brings back the paler evening
+  { sun: [-.70, .17, -.52], sunC: [5.2, 2.0, .62], lo: [.50, .24, .20], hi: [.26, .25, .62], fog: [.50, .20, .24, 1], dusk: 1, isle: [-80, -35, 80], build: terrace, stage: { sea: null, ground: 16, asleep: true, hound: (s) => [s * 14.6, 1, -5], bull: () => [0, -.4, -14] } },
 ];
