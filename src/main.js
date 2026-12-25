@@ -49,7 +49,8 @@ async function boot() {
   function swap(n) { if (G.gunsUnlocked < 2 && n) return; if (gun === n) return; gun = n; swapA = 1; rel = 0; audio.reload(null); }
   const muzzle = new THREE.Vector3(), aimD = new THREE.Vector3();
   function reload() { if (rel > 0 || ammo[gun] >= cap[gun]) return; rel = gun ? .95 : .7; audio.reload(muzzle); pulse(inp[gunHand], .4, 60); }
-  function shoot() {
+  function shoot(edge) {
+    if (paused) { if (edge) menuClick(); return; }
     if (cool > 0 || rel > 0 || swapA > .5) return; if (ammo[gun] <= 0) { audio.dry(muzzle); reload(); return; }
     ammo[gun]--; cool = gun ? .55 : .13; kick = 1; G.fire(muzzle, aimD, gun); gun ? audio.shotgun(muzzle) : audio.pistol(muzzle); const f = new THREE.Vector3().copy(muzzle).addScaledVector(aimD, .06); fx.star(f, gun ? .34 : .16, .07); fx.flash(f, gun ? .42 : .2, 1, .6, .2, .09); if (gun) fx.puff(f, 4, .22); pulse(inp[gunHand], gun ? 1 : .65, gun ? 130 : 45); if (ammo[gun] <= 0) setTimeout(reload, 180);
   }
@@ -65,22 +66,24 @@ async function boot() {
 
   // ---- flat-screen controls
   let yaw = 0, pit = .02, down = false, flat = false, look = null, looks = {};
-  const el = renderer.domElement; const begin = () => { audio.start(); if (!flat) { flat = true; document.body.classList.add('play'); } };
+  const el = renderer.domElement; const begin = () => { audio.start(); audio.mute(pref.mute); if (!flat) { flat = true; document.body.classList.add('play'); } };
   $('flat').onclick = () => { begin(); if (!touch) try { el.requestPointerLock()?.catch?.(() => {}); } catch { /* drag still works */ } };
   addEventListener('mousemove', (e) => { if (!flat || touch) return; if (document.pointerLockElement === el) { yaw -= e.movementX * .0021; pit -= e.movementY * .0021; } else { yaw = -(e.clientX / innerWidth - .5) * 2.6; pit = -(e.clientY / innerHeight - .5) * 1.6; } });
-  el.addEventListener('mousedown', (e) => { if (!flat) return; if (!touch && document.pointerLockElement !== el) try { el.requestPointerLock()?.catch?.(() => {}); } catch { /* keep pointer aim */ } if (e.button === 0) { down = true; shoot(); } if (e.button === 2) hold.want = true; }); addEventListener('mouseup', (e) => { if (e.button === 0) down = false; if (e.button === 2) hold.want = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
-  addEventListener('keydown', (e) => { if (!flat || e.repeat) return; if (e.code === 'KeyR') reload(); if (e.code === 'KeyQ' || e.code === 'Digit1' || e.code === 'Digit2') swap(e.code === 'Digit1' ? 0 : e.code === 'Digit2' ? 1 : 1 - gun); if (e.code === 'KeyE') hold.want = true; if (e.code === 'Space') shoot(); }); addEventListener('keyup', (e) => { if (e.code === 'KeyE') hold.want = false; });
+  el.addEventListener('mousedown', (e) => { if (!flat) return; if (!touch && document.pointerLockElement !== el) try { el.requestPointerLock()?.catch?.(() => {}); } catch { /* keep pointer aim */ } if (e.button === 0) { down = true; shoot(true); } if (e.button === 2) hold.want = true; }); addEventListener('mouseup', (e) => { if (e.button === 0) down = false; if (e.button === 2) hold.want = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('keydown', (e) => { if (!flat || e.repeat) return; if (e.code === 'KeyR') reload(); if (e.code === 'KeyQ' || e.code === 'Digit1' || e.code === 'Digit2') swap(e.code === 'Digit1' ? 0 : e.code === 'Digit2' ? 1 : 1 - gun); if (e.code === 'KeyE') hold.want = true; if (e.code === 'Space') shoot(true); if (e.code === 'KeyP' || e.code === 'Escape') paused ? resume() : pause(); if (e.code === 'KeyV') recentre(); }); addEventListener('keyup', (e) => { if (e.code === 'KeyE') hold.want = false; });
   el.addEventListener('touchstart', (e) => { if (!flat) return; e.preventDefault(); for (const t of e.changedTouches) looks[t.identifier] = { x: t.clientX, y: t.clientY, t: performance.now(), m: 0 }; }, { passive: false });
   el.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) { const l = looks[t.identifier]; if (!l) continue; yaw += (t.clientX - l.x) * .0042; pit += (t.clientY - l.y) * .0042; l.m += Math.abs(t.clientX - l.x) + Math.abs(t.clientY - l.y); l.x = t.clientX; l.y = t.clientY; } }, { passive: true });
   el.addEventListener('touchend', (e) => { for (const t of e.changedTouches) { const l = looks[t.identifier]; if (l && l.m < 14) { const p = new THREE.Vector3(t.clientX / innerWidth * 2 - 1, 1 - t.clientY / innerHeight * 2, .5).unproject(cam).sub(cam.getWorldPosition(new THREE.Vector3())).normalize(); tapDir = p; } delete looks[t.identifier]; } }); let tapDir = null;
-  for (const [id, f, g] of [['bfire', () => { down = true; shoot(); }, () => { down = false; }], ['bgrab', () => { hold.want = true; }, () => { hold.want = false; }], ['bswap', () => swap(1 - gun), () => {}]]) { $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); f(); }); for (const n of ['pointerup', 'pointercancel']) $(id).addEventListener(n, g); }
+  for (const [id, f, g] of [['bfire', () => { down = true; shoot(true); }, () => { down = false; }], ['bgrab', () => { hold.want = true; }, () => { hold.want = false; }], ['bswap', () => swap(1 - gun), () => {}], ['bmenu', () => (paused ? resume() : pause()), () => {}]]) { $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); f(); }); for (const n of ['pointerup', 'pointercancel']) $(id).addEventListener(n, g); }
   addEventListener('resize', () => { if (renderer.xr.isPresenting) return; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   // ---- headset
   const vr = $('vr'), note = $('note'); let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { ok = false; }
-  if (ok) { vr.hidden = false; $('flat').className = 'alt'; vr.onclick = async () => { audio.start(); vr.disabled = true; try { const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['layers'] }); await enter(s); } catch (e) { note.textContent = 'The headset refused to start VR: ' + e.message; } vr.disabled = false; }; } else note.innerHTML = location.hostname.endsWith('github.io') || q.has('dev') ? 'Open this page in the Quest browser to play it in VR.' : 'This copy plays on a flat screen. For VR, open <a style="color:#ffd27a" href="https://wildelmo.github.io/kiln/">wildelmo.github.io/kiln</a> in the Quest browser.';
+  if (ok) { vr.hidden = false; $('flat').className = 'alt'; vr.onclick = async () => { audio.start(); audio.mute(pref.mute); vr.disabled = true; try { const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['layers'] }); await enter(s); } catch (e) { note.textContent = 'The headset refused to start VR: ' + e.message; } vr.disabled = false; }; } else note.innerHTML = location.hostname.endsWith('github.io') || q.has('dev') ? 'Open this page in the Quest browser to play it in VR.' : 'This copy plays on a flat screen. For VR, open <a style="color:#ffd27a" href="https://wildelmo.github.io/kiln/">wildelmo.github.io/kiln</a> in the Quest browser.';
   async function enter(s) {
-    s.addEventListener('end', () => { document.body.classList.remove('play'); flat = false; for (const k in inp) delete inp[k]; hurtM.visible = false; }); await renderer.xr.setSession(s); renderer.xr.setFoveation(+(q.get('fov') || .7)); document.body.classList.add('play');
+    s.addEventListener('end', () => { leave(); for (const k in inp) delete inp[k]; hurtM.visible = false; rig.position.set(0, 0, PLAYER_Z); rig.rotation.y = 0; cam.position.set(0, 1.62, 0); });
+    s.addEventListener('visibilitychange', () => { if (s.visibilityState !== 'visible') { if (G.state === 'play') pause(); audio.stop(); } else audio.start(); });
+    paused = false; G.toTitle(); await renderer.xr.setSession(s); wantCentre = 3; renderer.xr.getReferenceSpace().addEventListener('reset', () => { wantCentre = 2; if (paused) replace = 5; }); renderer.xr.setFoveation(+(q.get('fov') || .7)); document.body.classList.add('play');
     try { const r = s.supportedFrameRates; if (r && s.updateTargetFrameRate) await s.updateTargetFrameRate([...r].includes(+(q.get('hz') || 90)) ? +(q.get('hz') || 90) : 72); } catch { /* keep default */ }
   }
   // if frames run long, trade edge sharpness, then refresh rate, then shadow rate
@@ -89,11 +92,48 @@ async function boot() {
     if (raw > .3) return; Pc.n++; Pc.t += raw; if (Pc.t < 2.5) return; const s = renderer.xr.getSession(), fps = Pc.n / Pc.t, want = s?.frameRate || 72; Pc.n = Pc.t = 0; if (fps > want * .93 || Pc.lvl > 2) return; Pc.lvl++;
     if (Pc.lvl === 1) renderer.xr.setFoveation(1); else if (Pc.lvl === 2) { try { s.updateTargetFrameRate?.(72)?.catch?.(() => {}); } catch { /* fixed rate */ } } else L.skip = 2;
   }
+  // ---- where the player stands: whatever corner of the room they are in becomes the firing spot
+  let wantCentre = 0, replace = 0, lift = 0; const pref = { floor: 0, mute: false }; try { Object.assign(pref, JSON.parse(localStorage.getItem('kiln-prefs') || '{}')); } catch { /* defaults */ }
+  const keep = () => { try { localStorage.setItem('kiln-prefs', JSON.stringify(pref)); } catch { /* private mode */ } };
+  function recentre() { if (renderer.xr.isPresenting) wantCentre = 1; else { yaw = 0; pit = .02; } if (paused) replace = 4; }
+  function centre(p) { // p: raw headset pose in its own floor space
+    const o = p.transform.orientation, t = p.transform.position, f = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(o.x, o.y, o.z, o.w));
+    if (f.x * f.x + f.z * f.z < .05) return false; // looking straight up or down: wait for a usable heading
+    const a = -Math.atan2(-f.x, -f.z), c = Math.cos(a), s = Math.sin(a); lift = t.y < 1.25 ? 1.5 - t.y : t.y > 2.15 ? 1.75 - t.y : 0; // seated, or a floor set wrongly
+    rig.rotation.y = a; rig.position.set(-(t.x * c + t.z * s), lift + pref.floor, PLAYER_Z - (-t.x * s + t.z * c)); rig.updateMatrixWorld(true); return true;
+  }
+
+  // ---- pause menu
+  let paused = false, hover = -1; const MW = 1.5, MH = 1.36, menu = new Panel(scene, MW, MH, 640, 45); menu.m.material.depthTest = true; menu.m.visible = false;
+  const items = [
+    { t: () => (G.state === 'play' ? 'Resume' : 'Close menu'), r: [0, 0, 2], f: () => resume(), c: GOLD },
+    { t: () => 'Reset view', r: [0, 1, 1], f: () => recentre() }, { t: () => 'Restart', r: [1, 1, 1], f: () => { resume(); G.restart(); } },
+    { t: () => 'Floor down', r: [0, 2, 1], f: () => floor(-.05) }, { t: () => 'Floor up', r: [1, 2, 1], f: () => floor(.05) },
+    { t: () => 'Gun: ' + gunHand, r: [0, 3, 1], f: () => { gunHand = other(); } }, { t: () => (pref.mute ? 'Sound: off' : 'Sound: on'), r: [1, 3, 1], f: () => { pref.mute = !pref.mute; audio.mute(pref.mute); keep(); } },
+    { t: () => (renderer.xr.isPresenting ? 'Exit VR' : 'Leave game'), r: [0, 4, 2], f: () => exit(), c: RED, ink: CRM },
+  ];
+  const box = (it, w, h) => { const [cx, ry, sp] = it.r, bw = (w - 150) / 2, bh = (h - 270) / 5; return [60 + cx * (bw + 30), 170 + ry * (bh + 15), sp === 2 ? bw * 2 + 30 : bw, bh]; };
+  function floor(d) { pref.floor = Math.max(-.6, Math.min(.6, Math.round((pref.floor - d) * 100) / 100)); keep(); rig.position.y = lift + pref.floor; rig.updateMatrixWorld(true); replace = 3; }
+  function pause() { if (paused || !(renderer.xr.isPresenting || flat)) return; paused = true; replace = 1; down = false; hold.want = false; audio.music(false); shop.mesh.visible = false; if (document.pointerLockElement) document.exitPointerLock(); }
+  function resume() { if (!paused) return; paused = false; down = false; menu.m.visible = false; shop.mesh.visible = true; cool = .25; audio.music(true); if (G.state === 'play') G.slow(.7); }
+  function exit() { const s = renderer.xr.getSession(); if (s) s.end().catch(() => {}); else leave(); }
+  function leave() { paused = true; resume(); flat = false; G.toTitle(); audio.stop(); document.body.classList.remove('play'); if (document.pointerLockElement) document.exitPointerLock(); yaw = pit = 0; banT = 0; ban.m.visible = false; }
+  const ray = new THREE.Raycaster();
+  function menuHover(o, d) { ray.set(o, d); const h = ray.intersectObject(menu.m)[0], was = hover; hover = -1; if (h) { const w = menu.c.width, k = menu.c.height, x = h.uv.x * w, y = (1 - h.uv.y) * k; items.forEach((it, i) => { const [bx, by, bw, bh] = box(it, w, k); if (x > bx && x < bx + bw && y > by && y < by + bh) hover = i; }); } if (hover !== was && hover >= 0) pulse(inp[gunHand], .25, 20); return h; }
+  function menuClick() { if (hover < 0) return; pulse(inp[gunHand], .6, 40); const it = items[hover]; it.f(); }
+  function menuTick(head, dir) {
+    if (replace > 0 && --replace === 0) { v1.copy(dir).setY(0); if (v1.lengthSq() < .01) v1.set(0, 0, -1); v1.normalize(); menu.m.position.copy(head).addScaledVector(v1, 1.45).setY(head.y - .08); menu.m.lookAt(head); menu.m.visible = true; }
+    const xr = renderer.xr.isPresenting; menu.draw([hover, gunHand, pref.mute, G.state, xr].join(), (g, w, h) => {
+      g.fillStyle = CRM; g.strokeStyle = INK; g.lineWidth = 16; g.beginPath(); g.roundRect(14, 14, w - 28, h - 28, 54); g.fill(); g.stroke(); text(g, G.state === 'play' ? 'Paused' : 'Menu', w / 2, 98, 84, { fill: INK, line: null });
+      items.forEach((it, i) => { const [x, y, bw, bh] = box(it, w, h), on = i === hover; g.fillStyle = on ? INK : it.c || '#fff'; g.lineWidth = 8; g.beginPath(); g.roundRect(x, y, bw, bh, 28); g.fill(); g.stroke(); text(g, it.t(), x + bw / 2, y + bh / 2 + 3, 50, { fill: on ? CRM : it.ink || INK, line: null, max: bw - 40 }); });
+    });
+  }
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && flat && !paused && G.state === 'play') pause(); });
   const mat = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), qx = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), lastAim = new THREE.Vector3();
   function readXR(frame, dt) {
     const s = renderer.xr.getSession(), ref = renderer.xr.getReferenceSpace(); for (const k in inp) inp[k].seen = false;
     for (const src of s.inputSources) { if (!src.gripSpace || !src.gamepad || src.handedness === 'none') continue; const a = frame.getPose(src.targetRaySpace, ref), g = frame.getPose(src.gripSpace, ref); if (!a || !g) continue; const i = inp[src.handedness] ||= { b: [], aim: new THREE.Matrix4(), grip: new THREE.Matrix4() }; i.src = src; i.seen = true; i.aim.fromArray(a.transform.matrix).premultiply(rig.matrixWorld); i.grip.fromArray(g.transform.matrix).premultiply(rig.matrixWorld); const now = src.gamepad.buttons.map((b) => b.pressed), was = i.b; i.b = now;
-      const hit = (k) => now[k] && !was[k]; if (hit(0)) { if (src.handedness !== gunHand && G.state !== 'play') gunHand = src.handedness; else if (src.handedness === gunHand) shoot(); } if (src.handedness === gunHand) { if (gun === 0 && now[0] && cool <= 0 && ammo[0] > 0 && i.holdT > .24) shoot(); i.holdT = now[0] ? (i.holdT || 0) + dt : 0; if (hit(1)) reload(); } if (hit(4) || hit(5) || hit(3)) swap(1 - gun); if (src.handedness === other()) hold.want = !!now[1] || !!now[0]; }
+      const hit = (k) => now[k] && !was[k]; if (hit(0)) { if (src.handedness !== gunHand && G.state !== 'play') gunHand = src.handedness; else if (src.handedness === gunHand) shoot(true); else if (paused) { gunHand = src.handedness; } } if (src.handedness === gunHand) { if (paused) i.holdT = -1e6; else if (gun === 0 && now[0] && cool <= 0 && ammo[0] > 0 && i.holdT > .24) shoot(); i.holdT = now[0] ? (i.holdT || 0) + dt : 0; if (hit(1) && !paused) reload(); } if (hit(5) || hit(6) || hit(12)) paused ? resume() : pause(); if (hit(4) && !paused) swap(1 - gun); if (src.handedness === other()) hold.want = !!now[1] || !!now[0]; }
     for (const k in inp) if (!inp[k].seen) delete inp[k];
   }
 
@@ -105,26 +145,26 @@ async function boot() {
   }
   function tick(dt, t, xf, raw = dt) {
     const xr = renderer.xr.isPresenting; cool -= dt; kick = Math.max(0, kick - dt * 7); swapA = Math.max(0, swapA - dt * 3.4); if (rel > 0 && (rel -= dt) <= 0) ammo[gun] = cap[gun];
-    if (xr && xf) { readXR(xf, dt); const c = renderer.xr.getCamera(); G.player.head.setFromMatrixPosition(c.matrixWorld); if (G.state === 'play' && raw < .5) { frames++; ftime += raw; } pace(raw); }
+    if (xr && xf) { if (wantCentre > 0) { const p = xf.getViewerPose(renderer.xr.getReferenceSpace()); if (p && (wantCentre > 1 || centre(p))) wantCentre--; } readXR(xf, dt); const c = renderer.xr.getCamera(); G.player.head.setFromMatrixPosition(c.matrixWorld); if (G.state === 'play' && !paused && raw < .5) { frames++; ftime += raw; } pace(raw); }
     else { yaw = Math.max(-1.9, Math.min(1.9, yaw)); pit = Math.max(-.9, Math.min(1.1, pit)); const s = G.shakeV * .012; cam.rotation.set(pit + Math.sin(t * 61) * s, yaw + Math.sin(t * 47) * s, 0, 'YXZ'); if (!flat && !q.has('dev')) cam.rotation.y += Math.sin(t * .13) * .22; cam.updateMatrixWorld(); G.player.head.setFromMatrixPosition(cam.matrixWorld); }
     const head = G.player.head, hq = xr ? q1.setFromRotationMatrix(renderer.xr.getCamera().matrixWorld) : cam.getWorldQuaternion(q1); v1.set(0, 0, -1).applyQuaternion(hq); v2.set(0, 1, 0).applyQuaternion(hq); audio.listen(head, v1, v2); hurtM.material.uniforms.uF.value.copy(v1); hurtM.position.copy(head); hurtM.visible = G.hurtV > .01; hurtM.material.uniforms.uH.value = G.hurtV;
     // place gun and hands
     guns.forEach((g, i) => { g.visible = i === gun; }); const gi = inp[gunHand], fi = inp[other()], gh = H[gunHand], fh = H[other()], tip = gun ? -.36 : -.19;
     if (xr) { gunRoot.visible = gh.visible = !!gi; if (gi) { gi.aim.decompose(gunRoot.position, gunRoot.quaternion, v1); gunRoot.position.add(v1.set(0, -.012, .035).applyQuaternion(gunRoot.quaternion)); } }
-    else { gunRoot.visible = gh.visible = flat || q.has('dev'); const px = Math.min(1, cam.aspect / 1.2); v1.set(.17 * px, -.155, -.40).applyQuaternion(hq).add(head); gunRoot.position.copy(v1); gunRoot.quaternion.copy(hq); v2.set(0, 0, -12).applyQuaternion(hq).add(head).sub(v1).normalize(); gunRoot.quaternion.setFromRotationMatrix(mat.lookAt(v1.set(0, 0, 0), v2, up)); }
+    else { gunRoot.visible = gh.visible = (flat || q.has('dev')) && !paused; const px = Math.min(1, cam.aspect / 1.2); v1.set(.17 * px, -.155, -.40).applyQuaternion(hq).add(head); gunRoot.position.copy(v1); gunRoot.quaternion.copy(hq); v2.set(0, 0, -12).applyQuaternion(hq).add(head).sub(v1).normalize(); gunRoot.quaternion.setFromRotationMatrix(mat.lookAt(v1.set(0, 0, 0), v2, up)); }
     aimD.set(0, 0, -1).applyQuaternion(gunRoot.quaternion); if (tapDir) { aimD.copy(tapDir); } muzzle.set(0, .012, tip).applyQuaternion(gunRoot.quaternion).add(gunRoot.position);
-    if (tapDir) { v1.copy(head).addScaledVector(tapDir, 12); aimD.copy(v1).sub(muzzle).normalize(); shoot(); tapDir = null; }
-    if (!xr && down && gun === 0) shoot();
+    if (tapDir) { v1.copy(head).addScaledVector(tapDir, 12); aimD.copy(v1).sub(muzzle).normalize(); if (paused) { menuHover(head, tapDir); menuClick(); } else shoot(true); tapDir = null; }
+    if (!xr && down && gun === 0 && !paused) shoot();
     if (xr && gi) { const w = lastAim.angleTo(aimD) / dt; if (w > 9 && aimD.y > .35) reload(); lastAim.copy(aimD); }
     qx.setFromAxisAngle(v1.set(1, 0, 0), kick * (gun ? .42 : .22) - Math.sin(Math.min(1, swapA) * Math.PI) * 1.1 + (rel > 0 ? Math.sin(Math.min(1, rel * 1.4) * Math.PI) * .5 : 0)); gunRoot.quaternion.multiply(qx); gunRoot.position.addScaledVector(aimD, -kick * (gun ? .05 : .025)); gunRoot.updateMatrixWorld(true);
     const af = rel > 0 ? 1 - rel / (gun ? .95 : .7) : ammo[gun] / cap[gun]; if (gun === 0) guns[0].orbs[0].want = af; else guns[1].orbs.forEach((o, i) => { o.want = Math.max(0, Math.min(1, af * 3 - i)); }); guns[gun].orbs.forEach((o) => o.update(dt));
     pose(gh, 'grip'); gh.quaternion.copy(gunRoot.quaternion).multiply(qx.setFromEuler(new THREE.Euler(-.12, 0, 0))); gh.position.copy(gunRoot.position).add(v1.set(gunHand === 'right' ? .026 : -.026, -.062, .082).applyQuaternion(gunRoot.quaternion)); gh.children.forEach((c) => { c.scale.setScalar(1); });
-    laser.visible = xr && !!gi && G.state !== 'play'; if (laser.visible) { laser.position.copy(muzzle); laser.quaternion.copy(gunRoot.quaternion); laser.scale.set(1, 1, 7); }
+    laser.visible = xr && !!gi && (paused || G.state !== 'play'); if (laser.visible) { laser.position.copy(muzzle); laser.quaternion.copy(gunRoot.quaternion); laser.scale.set(1, 1, 7); }
     if (xr) { fh.visible = !!fi; if (fi) { fi.grip.decompose(fh.position, fh.quaternion, v1); fh.quaternion.multiply(qx.setFromEuler(new THREE.Euler(-.75, 0, 0))); v2.set(0, 0, -1).applyQuaternion(fh.quaternion); magnet(dt, fh.position, v2); } }
     else { fh.visible = gunRoot.visible; const r = hold.want || G.player.held ? 1 : 0; F.r = (F.r || 0) + (r - (F.r || 0)) * Math.min(1, dt * 12); const px = Math.min(1, cam.aspect / 1.2); fh.position.set(-.235 * px, -.20 + F.r * .08, -.42 - F.r * .08).applyQuaternion(hq).add(head); fh.quaternion.copy(hq).multiply(qx.setFromEuler(new THREE.Euler(.30, -.30, .35))); v2.set(0, 0, -1).applyQuaternion(hq); magnet(dt, fh.position, v2); }
     pose(fh, G.player.held && G.player.held.seat > .6 ? 'fist' : 'open');
 
-    G.update(dt);
+    v2.set(0, 0, -1).applyQuaternion(xr ? q1.setFromRotationMatrix(renderer.xr.getCamera().matrixWorld) : cam.getWorldQuaternion(q1)); if (paused) { if (xr) { const h = menuHover(muzzle, aimD); laser.scale.z = h ? h.distance : 7; } else menuHover(head, v2); menuTick(head, v2); } else G.update(dt);
     // instanced shots
     let n = 0; for (const b of G.bolts) if (n < 80) { q1.setFromUnitVectors(v1.set(0, 0, 1), b.d); boltM.setMatrixAt(n++, mat.compose(b.p, q1, v2.setScalar(b.r))); if (Math.random() < .5) fx.glow.add({ x: b.p.x, y: b.p.y, z: b.p.z, s0: b.r * 7, s1: .01, life: .1, r: 1, gr: .5, b: .12, a: .55 }); } boltM.count = n; boltM.visible = n > 0; boltM.instanceMatrix.needsUpdate = true;
     n = 0; for (const b of G.gobs) if (n < 16) { q1.identity(); const w = Math.sin(t * 17 + n) * .12; gobM.setMatrixAt(n++, mat.compose(b.p, q1, v2.set(b.r * (1 + w), b.r * (1 - w), b.r))); } gobM.count = n; gobM.visible = n > 0; gobM.instanceMatrix.needsUpdate = true;
@@ -132,6 +172,7 @@ async function boot() {
     pops.update(dt, head); signs(dt); L.tick(t); renderer.render(scene, cam);
   }
   function signs(dt) {
+    if (paused) { ban.m.visible = logo.m.visible = board.m.visible = false; return; } ban.m.visible = banT > 0;
     if (banT > 0) { banT -= dt; const k = Math.min(1, banT * 3); ban.m.material.opacity = k; ban.m.scale.setScalar(.92 + .08 * k); if (banT <= 0) ban.m.visible = false; }
     if (!renderer.xr.isPresenting) { const w = Math.min(1, cam.aspect * .62); board.m.position.set(0, .56, -.95).applyQuaternion(cam.quaternion).add(G.player.head); board.m.quaternion.copy(cam.quaternion); board.m.scale.setScalar(.26 * w); board.m.material.depthTest = false; } else { board.m.position.set(0, .30, PLAYER_Z - 2.6); board.m.rotation.set(-.75, 0, 0); board.m.scale.setScalar(.62); board.m.material.depthTest = true; }
     const p = G.player, play = G.state === 'play'; board.m.visible = play; if (play) board.draw([G.pts, G.combo, p.hp, G.wave, Math.ceil(G.chainT * 4), ammo[gun], gun].join(), (g, w, h) => {
@@ -139,12 +180,12 @@ async function boot() {
       text(g, G.pts.toLocaleString(), w * .5, h * .42, h * .40, { fill: INK, line: null, max: w * .44 }); g.fillStyle = 'rgba(18,48,164,.18)'; g.fillRect(w * .32, h * .74, w * .36, 14); g.fillStyle = GOLD; g.fillRect(w * .32, h * .74, w * .36 * Math.max(0, G.chainT / 3.6), 14);
       text(g, '×' + G.combo, w * .845, h * .5, h * .50, { fill: G.combo > 1 ? RED : INK, line: null, max: w * .2 }); for (let i = 0; i < 5; i++) { const x = w * .075 + i * w * .046, y = h * .5; g.beginPath(); g.moveTo(x, y - h * .20); g.bezierCurveTo(x + w * .036, y - h * .02, x + w * .024, y + h * .19, x, y + h * .19); g.bezierCurveTo(x - w * .024, y + h * .19, x - w * .036, y - h * .02, x, y - h * .20); g.fillStyle = i < p.hp ? GOLD : 'rgba(18,48,164,.12)'; g.fill(); g.lineWidth = 6; g.strokeStyle = i < p.hp ? RED : 'rgba(18,48,164,.3)'; g.stroke(); }
     });
-    logo.m.visible = !play; if (!play) { const e = G.state !== 'title'; logo.draw([G.state, G.pts, G.best].join(), (g, w, h) => {
-      if (!e) { text(g, 'KILN', w / 2, h * .33, h * .50, { lw: .16 }); text(g, 'Shoot the pot to begin', w / 2, h * .70, h * .10, { fill: '#ffd27a', lw: .3 }); if (G.best) text(g, 'Best ' + G.best.toLocaleString(), w / 2, h * .86, h * .075, { lw: .3 }); }
+    logo.m.visible = !play; if (!play) { const e = G.state !== 'title'; logo.draw([G.state, G.pts, G.best, renderer.xr.isPresenting].join(), (g, w, h) => {
+      if (!e) { text(g, 'KILN', w / 2, h * .33, h * .50, { lw: .16 }); text(g, 'Shoot the pot to begin', w / 2, h * .70, h * .10, { fill: '#ffd27a', lw: .3 }); if (renderer.xr.isPresenting) text(g, 'B or Y opens the menu', w / 2, h * .96, h * .06, { lw: .32 }); if (G.best) text(g, 'Best ' + G.best.toLocaleString(), w / 2, h * .86, h * .075, { lw: .3 }); }
       else { const won = G.state === 'won'; text(g, won ? 'KILN COLD' : 'SHATTERED', w / 2, h * .15, h * .21, { max: w * .95 }); text(g, G.pts.toLocaleString(), w * .40, h * .43, h * .26, { fill: '#ffd27a', max: w * .62 }); text(g, G.rank, w * .84, h * .43, h * .34, { fill: won ? GOLD : CRM }); text(g, `Hit rate ${Math.round(G.acc * 100)}%   Cracked ${G.parries}   Best chain ×${G.maxCombo}`, w / 2, h * .69, h * .068, { lw: .32, max: w * .96 }); text(g, (G.rec ? 'New record.  ' : '') + 'Shoot the pot to go again' + (frames > 200 ? `   ${Math.round(frames / ftime)} fps` : ''), w / 2, h * .84, h * .068, { fill: '#ffd27a', lw: .32, max: w * .96 }); }
     }); }
   }
-  if (q.has('dev')) { window.K = { G, L, renderer, cam, scene, tick, enter, shoot, swap, inp, ammo, set gun(v) { gun = v; }, setView(y, p) { yaw = y; pit = p; }, shop, fx }; }
+  if (q.has('dev')) { window.K = { get S() { return { paused, gunHand, hover, floor: pref.floor, lift, mute: pref.mute, audio: audio.ctx?.state, flat }; }, items, pause, resume, recentre, rig, menu, G, L, renderer, cam, scene, tick, enter, shoot, swap, inp, ammo, set gun(v) { gun = v; }, setView(y, p) { yaw = y; pit = p; }, shop, fx }; }
   if (!q.has('dev') || q.has('xr')) renderer.setAnimationLoop(frame);
   say('', 100); document.body.classList.add('ready'); window.ready = 1;
 }

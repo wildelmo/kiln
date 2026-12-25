@@ -225,6 +225,10 @@ export class Game {
     for (const d of this.debris.list) if (d.thrown) for (const c of this.cs) { const l = d.v.length() * dt; A.copy(d.v).normalize(); const dir = A.clone(), h = c.hit(d.p, dir, Math.max(.05, l), .3); if (h) { d.thrown = false; d.life = 0; const pt = d.p.clone(); this.fx.star(pt, 1, .15); this.fx.burst(pt, 16, 4); this.audio.shatter(pt, 1); h.c.damage(h.c.kind === 'giant' ? h.q : h.c.r.parts[0], 9, pt, dir); this.score(75, pt); this.ui.pop(pt, 'RETURNED!', '#ffc04a', 1); break; } }
     this.fx.update(dt); this.shakeV = Math.max(0, this.shakeV - dt0 * 2.5); this.hurtV = Math.max(0, this.hurtV - dt0 * .9); return dt;
   }
+  // clear the arena without a bang and go back to the opening pot
+  toTitle() { this.clear(); this.player.hp = 5; this.title(); }
+  restart() { this.clear(); this.start(); }
+  clear() { for (const c of this.cs) if (!c.dead) { c.dead = true; c.r.dispose(); } this.cs = []; for (const d of this.debris.list) this.debris.kill(d); this.debris.list = []; this.player.held = null; this.bolts = []; this.gobs = []; this.rings = []; this.q = []; this.gap = undefined; this.again = false; this.hurtV = this.shakeV = 0; this.slowT = 0; this.scale = 1; }
   titleAgain() { this.title(); this.state = this.player.hp > 0 ? 'won' : 'lost'; this.again = true; }
 }
 function localStorageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }

@@ -15,6 +15,9 @@ export class AudioKit {
     const s = C.createBufferSource(); s.buffer = b; s.loop = true; const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; const g = C.createGain(); g.gain.value = .045; const l = C.createOscillator(), lg = C.createGain(); l.frequency.value = .11; lg.gain.value = .025; l.connect(lg).connect(g.gain); l.start(); s.connect(f).connect(g).connect(this.master); s.start();
     this.on = true; this.beat = 0; this.next = C.currentTime + .1; this.timer = setInterval(() => this.sched(), 60);
   }
+  music(on) { if (this.on) this.mus.gain.setTargetAtTime(on ? .5 : 0, this.ctx.currentTime, .08); }
+  mute(m) { this.muted = m; if (this.on) this.master.gain.setTargetAtTime(m ? 0 : .8, this.ctx.currentTime, .03); }
+  stop() { this.ctx?.suspend(); }
   listen(p, f, u) { if (!this.on) return; const L = this.ctx.listener, t = this.ctx.currentTime; if (L.positionX) { L.positionX.setTargetAtTime(p.x, t, .02); L.positionY.setTargetAtTime(p.y, t, .02); L.positionZ.setTargetAtTime(p.z, t, .02); L.forwardX.setTargetAtTime(f.x, t, .02); L.forwardY.setTargetAtTime(f.y, t, .02); L.forwardZ.setTargetAtTime(f.z, t, .02); L.upX.value = u.x; L.upY.value = u.y; L.upZ.value = u.z; } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); } }
   out(p, vol = 1, wet = .4) { const C = this.ctx, g = C.createGain(); g.gain.value = vol; let e = g; if (p) { const n = C.createPanner(); n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = 2.5; n.rolloffFactor = .7; n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; g.connect(n); e = n; } e.connect(this.sfx); if (wet) { const w = C.createGain(); w.gain.value = wet; e.connect(w).connect(this.rev); } return g; }
   gate(k, ms) { const t = performance.now(); if (!this.on || t - (this.last[k] || 0) < ms) return false; this.last[k] = t; return true; }

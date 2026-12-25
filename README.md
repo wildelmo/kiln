@@ -11,7 +11,8 @@ Play: https://wildelmo.github.io/kiln/ (open it in the Quest browser and press *
 | Shoot | Trigger, gun hand | Left click |
 | Pull a flying shard to your hand, release to throw | Grip, free hand | Hold right mouse or E |
 | Reload | Grip on the gun hand, flick the gun upward, or run dry | R |
-| Switch guns (from wave 4) | A, B, X or Y | Q |
+| Switch guns (from wave 4) | A or X | Q |
+| Menu: resume, reset view, restart, floor height, gun hand, sound, exit | B or Y | Esc or P |
 | Swap gun hand | Pull the other trigger on the title screen | |
 
 One rule covers every enemy: **whatever glows is about to attack. Hit it first.**
