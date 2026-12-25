@@ -202,6 +202,55 @@ species('swift', 1.15, { hp: 2, score: 80, radius: .45 }, (part) => {
   }, { vital: 1 });
   for (const s of [-1, 1]) part(s < 0 ? 'wingL' : 'wingR', 'body', [s * .16, .06, -.02], 1, (g) => { joint(g, 0, 0, 0, .05); for (let i = 0; i < 5; i++) g.mat({ ...m, d: i % 2 ? 9 : -9, gold: .4 }).at(s * .03, i * .012, -.02 - i * .055, 0, s * -(.10 + i * .20), s * -(PI / 2 - .10)).shard(.62 - i * .075, .15, .035, { bend: -.12 }).end(); }, { limb: 1 });
 });
+// a teacup on two feet that has no interest in you, only in what you are guarding
+species('cup', 1.05, { hp: 3, score: 120, radius: .35 }, (part) => {
+  const m = { body: CREAM, glaze: '#c98a2c', rough: .3, uvs: 2.6 };
+  part('body', null, [0, .34, 0], 3, (g) => {
+    g.mat(m).lathe([[0, -.20], [.10, -.20], [.13, -.17], [.10, -.14], [.17, -.06], [.24, .08], [.27, .22], [.285, .25], [.26, .25], [.22, .10]], { seg: 32, smooth: 26, d: (a, y) => (y - .02) / .1, gold: (a, y) => (y > .2 ? .9 : 0), cav: { a: 0, y: .04, wa: .6, hy: .075, depth: .28 } });
+    g.mat({ hot: .9, uvs: 2 }).at(0, .12, 0).lathe([[.22, 0], [0, .03]], { seg: 20 }).end();
+    handle(g, [[0, .20, -.24], [0, .23, -.42], [0, .02, -.44], [0, -.05, -.20]], .032, { ...m, d: 9 });
+    for (const s of [-1, 1]) g.mat({ hot: 1, uvs: 3 }).at(s * .10, .165, .235, -.2, s * .4).ball(.028, { seg: 8, rows: 5, sy: .6 }).end();
+    teeth(g, 7, (t) => { const a = (t - .5) * 1.0; return { p: [Math.sin(a) * .215, .095, Math.cos(a) * .215], ry: a, rx: PI - .15 }; }, { len: .07, w: .05, th: .03, seed: 81, glaze: '#c98a2c' });
+  }, { vital: 1 });
+  for (const s of [-1, 1]) part(s < 0 ? 'legL' : 'legR', 'body', [s * .09, -.18, 0], 1, (g) => { limb(g, .15, .042, .034, m, { collar: false }); g.mat(m).at(0, -.15, .035).ball(.05, { seg: 8, rows: 5, sy: .6 }).end(); }, { limb: 1 });
+});
+// a tall jar that stands perfectly still for as long as you are looking at it
+species('urn', 1.5, { hp: 9, score: 250, radius: .9 }, (part) => {
+  const m = { body: '#cfc6b4', glaze: '#34424c', rough: .5, uvs: 1.4 };
+  part('body', null, [0, 0, 0], 9, (g) => {
+    g.mat(m).lathe([[0, 0], [.20, 0], [.22, .04], [.15, .10], [.20, .30], [.33, .62], [.36, .90], [.30, 1.14], [.17, 1.30], [.13, 1.42], [.19, 1.52], [.17, 1.54], [.10, 1.44]], { seg: 36, smooth: 40, d: (a, y) => Math.max((.05 - Math.abs(y - .60)) * 30, (y - 1.22) / .1, (.03 - Math.abs(y - .12)) * 30), gold: (a, y) => (Math.sin(a * 3 + y * 4) > .5 ? .7 : 0), cav: { a: 0, y: .96, wa: .52, hy: .12, depth: .34 } });
+    for (const s of [-1, 1]) g.mat({ hot: 1, uvs: 3 }).at(s * .105, 1.17, .255, -.35, s * .35).ball(.034, { seg: 8, rows: 5, sy: .55 }).end();
+    teeth(g, 8, (t) => { const a = (t - .5) * .95; return { p: [Math.sin(a) * .33, 1.045, Math.cos(a) * .33], ry: a, rx: PI - .1, s: 1 - Math.abs(t - .5) }; }, { len: .13, w: .07, th: .035, seed: 83, body: '#cfc6b4', glaze: '#34424c' });
+    teeth(g, 7, (t) => { const a = (t - .5) * .9; return { p: [Math.sin(a) * .34, .875, Math.cos(a) * .34], ry: a, rx: .1, s: 1 - Math.abs(t - .5) }; }, { len: .11, w: .07, th: .035, seed: 84, body: '#cfc6b4', glaze: '#34424c' });
+  }, { vital: 1 });
+  for (const s of [-1, 1]) part(s < 0 ? 'armL' : 'armR', 'body', [s * .27, 1.16, 0], 3, (g) => { joint(g, 0, 0, 0, .07); handle(g, [[0, 0, 0], [s * .24, .05, .02], [s * .31, -.22, .05], [s * .21, -.48, .10]], .05, m, { d: (t) => (t > .55 ? 3 : -3) }); for (let i = -1; i <= 1; i++) g.mat({ ...m, d: i ? -9 : 9 }).at(s * .21 + i * .045, -.50, .10, PI - .25, 0, i * .3).shard(.20, .06, .03, { bend: .2 }).end(); }, { limb: 1 });
+});
+// a pot inside a pot inside a pot
+species('doll', 1.6, { hp: 8, score: 150, radius: .6 }, (part) => {
+  const m = { body: CREAM, glaze: '#b4561f', rough: .32, uvs: 1.6 };
+  part('body', null, [0, 0, 0], 6, (g) => {
+    g.mat(m).lathe([[0, 0], [.22, 0], [.34, .10], [.42, .32], [.40, .52], [.36, .58], [.38, .61], [.31, .60], [.28, .50]], { seg: 40, smooth: 30, d: (a, y) => (.07 - Math.abs(y - .30 - .04 * Math.sin(a * 6))) * 20, gold: .5 });
+    g.mat({ hot: .9, uvs: 2 }).at(0, .52, 0).lathe([[.30, 0], [0, .03]], { seg: 20 }).end();
+    teeth(g, 14, (t) => { const a = t * TAU; return { p: [Math.sin(a) * .345, .59, Math.cos(a) * .345], ry: a, rx: -.12, s: 1 + .4 * Math.cos(a) }; }, { len: .11, w: .08, th: .04, seed: 86, glaze: '#b4561f' });
+  }, { vital: 1 });
+  part('top', 'body', [0, .64, -.30], 3, (g) => {
+    g.at(0, 0, .30).mat(m).lathe([[.31, .10], [.37, .0], [.385, .03], [.36, .12], [.30, .30], [.22, .44], [.24, .56], [.20, .68], [.10, .76], [0, .78]], { seg: 40, smooth: 30, d: (a, y) => (y - .40) / .1, gold: (a, y) => (Math.sin(a * 4) > .3 ? .8 : 0) });
+    g.mat({ hot: .8, uvs: 2 }).lathe([[0, .12], [.20, .09], [.33, .01]], { seg: 20 });
+    for (const s of [-1, 1]) g.mat({ hot: 1, uvs: 3 }).at(s * .11, .30, .285, -.5, s * .35).ball(.04, { seg: 8, rows: 5, sy: .6 }).end();
+    teeth(g, 13, (t) => { const a = t * TAU; return { p: [Math.sin(a) * .345, .01, Math.cos(a) * .345], ry: a, rx: PI + .12, s: 1 + .4 * Math.cos(a) }; }, { len: .10, w: .08, th: .04, seed: 87, glaze: '#b4561f' }); g.end();
+  }, { limb: 1 });
+});
+// a squat black mortar that lobs bombs
+species('lob', 1.35, { hp: 10, score: 300, radius: .8 }, (part) => {
+  const m = { body: '#4a4f5c', glaze: '#141821', rough: .3, uvs: 1.4 };
+  part('body', null, [0, .55, 0], 10, (g) => {
+    g.at(0, 0, 0, .55).mat(m).lathe([[0, -.40], [.30, -.40], [.46, -.24], [.50, 0], [.42, .26], [.30, .40], [.34, .48], [.38, .51], [.31, .50], [.26, .36]], { seg: 36, smooth: 30, d: (a, y) => Math.max((.06 - Math.abs(y - .02)) * 30, (y - .40) * 20), gold: (a, y) => (y > .44 ? 1 : Math.sin(a * 5) > .6 ? .6 : 0) });
+    g.mat({ hot: 1, uvs: 2 }).at(0, .36, 0).lathe([[.27, 0], [0, .02]], { seg: 18 }).end();
+    teeth(g, 12, (t) => { const a = t * TAU; return { p: [Math.sin(a) * .34, .50, Math.cos(a) * .34], ry: a, rx: -.2 }; }, { len: .12, w: .09, th: .04, seed: 88, body: '#8a8f9c', glaze: '#141821' }); g.end();
+    for (const s of [-1, 1]) g.mat({ hot: 1, uvs: 3 }).at(s * .17, .0, .49, 0, s * .35).ball(.045, { seg: 8, rows: 5, sy: .5 }).end();
+  }, { vital: 1 });
+  [[-.34, .22], [.34, .22], [0, -.36]].forEach(([x, z], i) => part('leg' + i, 'body', [x, -.26, z], 2, (g) => { limb(g, .27, .10, .08, m, { collar: false }); g.mat(m).at(0, -.27, .04).ball(.10, { seg: 10, rows: 6, sy: .5 }).end(); }, { limb: 1 }));
+});
 export const SPECIES = S;
 
 // ---------------------------------------------------------------- fracture

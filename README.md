@@ -17,13 +17,18 @@ Play: https://wildelmo.github.io/kiln/ (open it in the Quest browser and press *
 | | Headset | Mouse |
 |---|---|---|
 | Shoot | Trigger, gun hand | Left click |
-| Throw the boomerang | Squeeze grip or trigger on the free hand, swing, let go. It comes back by itself | Right mouse or E |
+| Throw the boomerang, once it has charged | Squeeze grip or trigger on the free hand, swing, let go. It comes back by itself | Right mouse or E |
+| Dodge a violet wall | Duck under it, or step to the side it leaves open | S ducks, A and D step |
 | Reload | Grip on the gun hand, flick the gun upward, or run dry | R |
 | Next gun | A or X | Q |
 | Menu: resume, reset view, restart, floor height, gun hand, sound, music, level, skill, exit | B or Y | Esc or P |
 | Swap gun hand | Pull the other trigger on the title screen | |
 
-One rule covers every enemy: **whatever glows is about to attack. Hit it first.** Solid blue pots stop bullets until the boomerang, an explosion or a close blunderbuss blast cracks them. Red pots explode and take their neighbours along.
+Every round asks for something different: guard your three gold pots from teacup thieves, keep your eyes on the tall jars that only move when you look away, break nesting pots that split in two, shoot bombs back at the mortar that threw them, follow the ember in the shell game, and duck or side-step violet walls, which cannot be shot. Every boss throws those walls too, more of them as it weakens. If you fall, you start again at the round you fell in.
+
+The boomerang has to charge: landed shots, dodges, cracked attacks and returned bombs fill it.
+
+For everything that bites: **whatever glows is about to attack. Hit it first.** Solid blue pots stop bullets until the boomerang, an explosion or a close blunderbuss blast cracks them. Red pots explode and take their neighbours along.
 
 Kills drop floating jars. Shoot one, or catch it with the boomerang: kettle gun, jar cannon, triple shot, three boomerangs, shield, slow time, extra life. Twice a level you pick one of three upgrades that last the whole run.
 
@@ -38,7 +43,7 @@ Geometry, textures, sky and sound effects are generated in code when the page lo
 - `src/world.js` the harbour and the island, `src/places.js` the other levels, `src/look.js` light, sky and shadows per level
 - `src/levels.js` waves and rules per level, `src/stage.js` the ground the current level stands on
 - `src/game.js` creature behaviour, waves, scoring
-- `src/bosses.js` the four bosses after the harbour
+- `src/bosses.js` the four bosses after the harbour, `src/more.js` thieves, watchers, nesting pots, bomb throwers and the shell game
 - `src/bonus.js` boomerang, power-ups, upgrades
 - `src/gear.js`, `src/fx.js`, `src/audio.js`, `src/main.js` guns and hands, effects, sound, input and VR
 

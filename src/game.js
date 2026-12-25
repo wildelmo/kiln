@@ -6,6 +6,7 @@ import { LEVELS } from './levels.js';
 import { BRAINS } from './bosses.js';
 import { ss, lerp } from './geo.js';
 import { Bonus } from './bonus.js';
+import { SHELL } from './more.js';
 const rnd = (a, b) => a + Math.random() * (b - a), PI = Math.PI, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), IM = new THREE.Matrix4(), Q = new THREE.Quaternion();
 
@@ -41,7 +42,7 @@ class Debris {
 // ---------------------------------------------------------------- creatures
 class Creature {
   constructor(g, kind, o = {}) {
-    this.g = g; this.kind = kind; this.o = o; this.r = new Rig(g.shop, kind, o.size || 1); this.pace = 1; this.glaze = o.glaze ? 8 : 0; this.powder = o.powder; this.raw = o.skin ?? g.level.skin ?? 0; if (o.hp) { this.r.s = { ...this.r.s, hp: this.r.s.hp * o.hp, score: this.r.s.score * (o.boss ? 5 : 1), boss: o.boss }; for (const q of this.r.parts) { q.max = q.hp *= o.hp; } } if (!this.r.s.boss && kind !== 'plate') for (const q of this.r.parts) q.max = q.hp *= 1.2 + STAGE.i * .08; if (this.r.s.boss && kind !== 'grip') { this.r.s = { ...this.r.s, hp: this.r.s.hp * 1.35 }; for (const q of this.r.parts) q.max = q.hp *= 1.35; } this.s = this.r.s; this.p = this.r.root.position; this.v = new THREE.Vector3(); this.yaw = 0; this.t = 0; this.st = 'enter'; this.tt = 0; this.gait = Math.random() * 9; this.sp = 0; this.pose = 0; this.jaw = 0; this.wind = 0; this.hurtIn = 0; this.lame = 0; this.stun = 0; this.dead = false; this.slot = o.slot || 0; this.B = this.r.by;
+    this.g = g; this.kind = kind; this.o = o; this.r = new Rig(g.shop, kind, o.size || 1); this.pace = 1; this.glaze = o.glaze ? 8 : 0; this.powder = o.powder; this.raw = o.skin ?? g.level.skin ?? 0; if (o.hp) { this.r.s = { ...this.r.s, hp: this.r.s.hp * o.hp, score: this.r.s.score * (o.boss ? 5 : 1), boss: o.boss }; for (const q of this.r.parts) { q.max = q.hp *= o.hp; } } if (!this.r.s.boss && kind !== 'plate') for (const q of this.r.parts) q.max = q.hp *= 1.2 + STAGE.i * .08; if (this.r.s.boss && kind !== 'grip') { this.r.s = { ...this.r.s, hp: this.r.s.hp * 1.7 }; for (const q of this.r.parts) q.max = q.hp *= 1.7; } this.s = this.r.s; this.p = this.r.root.position; this.v = new THREE.Vector3(); this.yaw = 0; this.t = 0; this.st = 'enter'; this.tt = 0; this.gait = Math.random() * 9; this.sp = 0; this.pose = 0; this.jaw = 0; this.wind = 0; this.hurtIn = 0; this.lame = 0; this.stun = 0; this.dead = false; this.slot = o.slot || 0; this.B = this.r.by;
     const a = o.a ?? rnd(-1, 1); this.a = a; this.wear();
     if (kind === 'crab') { this.p.set(Math.sin(a) * (STAGE.R + .3), -1.3, -Math.cos(a) * (STAGE.R + .3)); g.plop(this.p.x, this.p.z, .7); }
     if (kind === 'hound') { const s = a < 0 ? -1 : 1; this.p.set(...STAGE.hound(s)); this.from = this.p.clone(); }
@@ -56,7 +57,7 @@ class Creature {
     this.face(g.player.head, 1); this.anim(0);
   }
   go(s) { this.st = s; this.tt = 0; }
-  wear() { this.r.skin = this.powder ? 2 : this.glaze > 0 ? 1 : this.quick ? 5 : this.raw; }
+  wear() { this.r.skin = this.powder ? 2 : this.glaze > 0 ? 1 : this.quick ? 5 : this.o.blade ? 6 : this.raw; }
   core() { return this.kind === 'totem' ? this.r.parts.find((q) => q.alive) || this.r.parts[0] : this.r.parts[0]; }
   vanish() { this.dead = true; this.r.dispose(); }
   face(t, k) { const y = Math.atan2(t.x - this.p.x, t.z - this.p.z); let d = y - this.yaw; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; this.yaw += d * Math.min(1, k); this.r.root.rotation.y = this.yaw; }
@@ -67,11 +68,17 @@ class Creature {
   interrupt() { this.wind = 0; this.stun = this.kind === 'giant' ? 2.4 : 1.1; this.go('stun'); this.g.parry(this); }
 
   update(dt) {
-    const g = this.g, h = g.player.head; this.pace = this.s.boss ? Math.sqrt(g.pace) : g.pace * (this.quick ? 1.3 : 1); dt *= this.pace; this.t += dt; this.tt += dt; this.sp = 0; this.mx = this.p.x; this.mz = this.p.z;
+    const g = this.g, h = g.player.head; this.pace = this.s.boss ? Math.sqrt(g.pace) * (this.kind !== 'grip' && g.bossHp() < .3 ? 1.2 : 1) : g.pace * (this.quick ? 1.3 : 1); dt *= this.pace; this.t += dt; this.tt += dt; this.sp = 0; this.mx = this.p.x; this.mz = this.p.z;
     if (this.wind) this.wind = Math.min(1, this.wind + dt / this.windDur);
-    if (this.st === 'hang' || this.st === 'vault') this.dipped(dt, g, h); else this[this.brain](dt, g, h); if (this.dead) return; this.vs = (this.vs || 0) + (this.sp - (this.vs || 0)) * Math.min(1, dt * 10); this.sp = this.vs; this.gait += this.sp * dt; this.anim(dt);
+    if (this.st === 'hang' || this.st === 'vault') this.dipped(dt, g, h); else this[this.brain](dt, g, h); if (this.dead) return; this.rage(dt, g); this.vs = (this.vs || 0) + (this.sp - (this.vs || 0)) * Math.min(1, dt * 10); this.sp = this.vs; this.gait += this.sp * dt; this.anim(dt);
     for (const q of this.r.parts) { if (q.flash > 0) q.flash = Math.max(0, q.flash - dt * 9); q.heat = this.heatOf(q); }
     this.r.sync();
+  }
+  // every boss also throws violet blades, more of them as it gets hurt. They cannot be shot, only dodged
+  rage(dt, g) {
+    if (!this.s.boss || this.kind === 'grip' || g.state !== 'play' || /enter|wake|fall|rise|ash|scoop|fallen|stun|under|plunge|hang|vault/.test(this.st)) return; this.bt = (this.bt ?? 4) - dt; if (this.bt > 0) return;
+    const f = 1 - Math.max(0, g.bossHp()), n = f > .6 ? 3 : f > .3 ? 2 : 1, s = Math.random() < .5 ? 1 : -1, pat = [[Math.random() < .5 ? 'duck' : 'side'], ['side', 'duck'], ['side', 'duck', 'side']][n - 1];
+    pat.forEach((k, i) => g.soon.push({ t: i * .85, f: () => { if (!this.dead && g.state === 'play') g.blade(this.mouth(new THREE.Vector3()), k, i ? -s : s); } })); g.audio.growl(this.p, 2); this.bt = 6.4 - f * 2.2 + n * .85;
   }
   heatOf(q) { if (this.glow) return this.glow(q); if (!this.wind) return 0; const n = q.d.name, w = this.wind; if (this.kind === 'giant') return (this.fist ? n === 'fist' + this.fist || n === 'fore' + this.fist : n === 'body' ? .0 : n === 'neck') ? w : 0; if (this.kind === 'heron') return n === 'neck' || n === 'head' ? w : 0; return q.d.limb ? w * .25 : w * .7; }
   walk(x, z, sp, dt) { const dx = x - this.p.x, dz = z - this.p.z, d = Math.hypot(dx, dz), m = this.lame ? Math.max(.3, 1 - this.lame * .16) : 1; if (d < .05) return true; const k = Math.min(d, sp * m * dt); this.p.x += dx / d * k; this.p.z += dz / d * k; this.sp = sp * m; return d < .3; }
@@ -121,7 +128,7 @@ class Creature {
     const base = -.62; if (this.post && (this.st === 'enter' || this.st === 'stalk')) { this.p.lerp(A.set(...this.post), Math.min(1, dt * 2.5)); this.face(h, dt * 3); this.jaw = .1; if (this.st === 'enter') { if (this.tt > 1.4) this.go('stalk'); } else if (this.tt > (this.next ||= rnd(1, 2.4)) && g.token(this)) { this.next = rnd(1.8, 3); this.go('wind'); this.windup(1.05, 420); } }
     else if (this.st === 'enter') { this.p.y = lerp(this.p.y, base, dt * 2.2); if (this.tt < .1) g.plop(this.p.x, this.p.z, 1.2); this.face(h, dt * 4); if (this.tt > 1.6) this.go('stalk'); }
     else if (this.st === 'stalk') { this.face(h, dt * 3); this.tx ??= this.a; if (Math.abs(this.tx - this.a) < .03) this.tx = clamp(this.a + rnd(-.5, .5), -1.05, 1.05); this.a += clamp(this.tx - this.a, -dt * .14, dt * .14); const x = Math.sin(this.a) * 9.9, z = -Math.cos(this.a) * 9.9 + .6, fx = x - this.p.x, fz = z - this.p.z, far = Math.hypot(fx, fz), m = Math.min(far, 1.7 * dt) / (far || 1); this.p.x += fx * m; this.p.z += fz * m; this.sp = far > .02 || Math.abs(this.tx - this.a) > .03 ? 1.4 : 0; this.p.y = base + Math.sin(this.t * 1.4) * .05; this.jaw = .1; if (this.tt > (this.next ||= rnd(1.2, 2.6)) && g.token(this)) { this.next = rnd(1.8, 3); this.go('wind'); this.windup(1.05, 420); } }
-    else if (this.st === 'wind') { this.face(h, dt * 5); this.pose = lerp(this.pose, 1, dt * 5); this.jaw = lerp(this.jaw, .8, dt * 5); if (this.tt > 1.05) { this.wind = 0; this.pose = -1; g.gob(this.mouth(new THREE.Vector3()), 1.45, 1); g.audio.spit(this.p); this.go('rec'); } }
+    else if (this.st === 'wind') { this.face(h, dt * 5); this.pose = lerp(this.pose, 1, dt * 5); this.jaw = lerp(this.jaw, .8, dt * 5); if (this.tt > 1.05) { this.wind = 0; this.pose = -1; if (this.o.blade) g.blade(this.mouth(new THREE.Vector3()), Math.random() < .5 ? 'duck' : 'side', Math.random() < .5 ? 1 : -1); else g.gob(this.mouth(new THREE.Vector3()), 1.45, 1); g.audio.spit(this.p); this.go('rec'); } }
     else if (this.st === 'rec') { this.pose = lerp(this.pose, 0, dt * 4); this.jaw = lerp(this.jaw, .1, dt * 4); if (this.tt > .6) this.go('stalk'); }
     else if (this.st === 'stun') { this.pose = lerp(this.pose, .3, dt * 6); if (this.tt > this.stun) this.go('stalk'); }
   }
@@ -208,15 +215,16 @@ class Creature {
 
 // ---------------------------------------------------------------- the match
 export class Game {
-  constructor(L, shop, audio, fx, ui) { Object.assign(this, { L, shop, audio, fx, ui }); this.cs = []; this.bolts = []; this.gobs = []; this.rings = []; this.debris = new Debris(this); this.player = { head: new THREE.Vector3(0, 1.6, PLAYER_Z), hp: 5 }; this.state = 'title'; this.wave = 0; this.pts = 0; this.combo = 1; this.chain = 0; this.chainT = 0; this.scale = 1; this.slowT = 0; this.kills = 0; this.shots = 0; this.hits = 0; this.parries = 0; this.best = +(localStorageGet('kiln-best') || 0); this.shakeV = 0; this.hurtV = 0; this.time = 0; this.gunsUnlocked = 1; this.tokT = 0; this.level = LEVELS[0]; this.startAt = 0; this.pace = 1; this.diff = 1; this.heat = 0; this.hearts = []; this.ropes = []; this.soon = []; this.bonus = new Bonus(this); this.title(); }
+  constructor(L, shop, audio, fx, ui) { Object.assign(this, { L, shop, audio, fx, ui }); this.cs = []; this.bolts = []; this.gobs = []; this.rings = []; this.debris = new Debris(this); this.player = { head: new THREE.Vector3(0, 1.6, PLAYER_Z), hp: 5, tall: 1.6, cx: 0, gaze: new THREE.Vector3(0, 0, -1) }; this.blades = []; this.wares = []; this.shell = null; this.state = 'title'; this.wave = 0; this.pts = 0; this.combo = 1; this.chain = 0; this.chainT = 0; this.scale = 1; this.slowT = 0; this.kills = 0; this.shots = 0; this.hits = 0; this.parries = 0; this.best = +(localStorageGet('kiln-best') || 0); this.shakeV = 0; this.hurtV = 0; this.time = 0; this.gunsUnlocked = 1; this.tokT = 0; this.level = LEVELS[0]; this.startAt = 0; this.pace = 1; this.diff = 1; this.heat = 0; this.hearts = []; this.ropes = []; this.soon = []; this.bonus = new Bonus(this); this.title(); }
   get maxHp() { return 5 + this.bonus.n('life'); }
   title() { this.state = 'title'; const t = this.target = new Creature(this, 'crab', { a: 0, skin: 0 }); this.cs.push(t); t.p.set(0, 0, -.6); t.st = 'pose'; t.crab = (dt) => { t.face(this.player.head, dt * 3); t.jaw = .5 + .35 * Math.sin(t.t * 2.2); t.pose = .15 + .15 * Math.sin(t.t * 1.6); }; this.audio.inten = 0; this.pace = 1; this.audio.track(LEVELS[STAGE.i].track); }
   start(keep) { this.bonus.reset(); if (keep) this.bonus.perks = { ...keep }; this.pts = 0; this.combo = 1; this.chain = 0; this.kills = 0; this.shots = 0; this.hits = 0; this.parries = 0; this.player.hp = this.maxHp; this.gunsUnlocked = STAGE.i > 0 ? 2 : 1; this.runT = 0; this.maxCombo = 1; this.heat = 0; this.pts0 = 0; this.ui.onStart?.(); this.enter(); }
   // begin the level that is standing around us
-  enter() { this.level = LEVELS[STAGE.i]; this.state = 'play'; this.pts0 = this.pts; this.perk0 = { ...this.bonus.perks }; this.audio.track(this.level.track); this.begin(0); }
+  enter() { this.level = LEVELS[STAGE.i]; this.state = 'play'; this.pts0 = this.pts; this.perk0 = { ...this.bonus.perks }; this.audio.track(this.level.track); this.bonus.charge = 1; this.begin(0); }
   begin(i) {
     const w = this.level.waves[i]; this.w = w; this.wave = i; this.n = 0; this.smashed = 0; this.offered = -1; this.wt = i === 0 ? -3.4 : -2.4; const hard = STAGE.i * .5 + i;
-    this.q = w.skeet ? Array.from({ length: w.skeet }, (_, k) => ['plate', k * 1.25 + (k % 3 === 2 ? -.6 : 0), 0, { side: k % 2 ? 1 : -1 }]) : w.list.flatMap((x, i) => (!w.boss && i % 2 === 1 && !x[3]?.dip ? [[...x], [x[0], x[1] + .9, clamp(-x[2] * .8 + .15, -1, 1), { ...(x[3]?.size ? x[3] : {}) }]] : [[...x]])).sort((a, b) => a[1] - b[1]); // the arsenal is generous, so every second pot brings a friend
+    this.wares = w.heist ? [-1.3, 0, 1.3].map((x) => ({ home: new THREE.Vector3(x, .22, 1.3), p: new THREE.Vector3(x, .22, 1.3), st: 'home' })) : []; this.shell = null; if (w.shell) SHELL.start(this, w.shell);
+    this.q = w.shell ? [] : w.skeet ? Array.from({ length: w.skeet }, (_, k) => ['plate', k * 1.25 + (k % 3 === 2 ? -.6 : 0), 0, { side: k % 2 ? 1 : -1 }]) : w.list.flatMap((x, i) => (!w.boss && !w.solo && i % 2 === 1 && !x[3]?.dip ? [[...x], [x[0], x[1] + .9, clamp(-x[2] * .8 + .15, -1, 1), { ...(x[3]?.size ? x[3] : {}) }]] : [[...x]])).sort((a, b) => a[1] - b[1]); // the arsenal is generous, so every second pot brings a friend
     if (w.gun) { this.gunsUnlocked = 2; this.ui.onGun?.(); } this.ui.banner(i === 0 && STAGE.i > 0 ? this.level.name : w.name, w.tip, w.boss ? 4 : 3.2); this.audio.sting('wave'); this.audio.inten = w.boss ? 3 : w.skeet ? 1 : Math.min(2.6, 1.2 + hard * .35); this.level.onWave?.(this, i);
   }
   alive() { return this.cs.filter((c) => !c.dead).length + this.hearts.length; }
@@ -234,10 +242,10 @@ export class Game {
   heal(n) { const was = this.player.hp; this.player.hp = Math.max(was, Math.min(this.maxHp, was + n)); if (this.player.hp > was) this.audio.sting('up'); }
   slow(t) { this.slowT = t; }
   score(n, at, kill) { if (this.state !== 'play') return; const v = n * this.combo; this.pts += v; this.chain += kill ? 2 : 1; this.chainT = 3.6; const c = Math.min(8, 1 + (this.chain / 5 | 0)); if (c > this.combo) { this.combo = c; this.maxCombo = Math.max(this.maxCombo, c); } if (at) { A.copy(at); A.y += kill ? .3 : 0; this.ui.pop(A, (kill || n > 20 ? '' : '+') + v, kill ? '#fdf6e6' : '#f2a531', kill ? 1.25 : .7); } }
-  parry(c) { this.parries++; this.audio.parry(c.p); c.mouth(A); this.fx.star(A, 1.3, .2); this.fx.ring(A, 1.4); this.score(150, null); this.ui.pop(A, 'CRACKED!', '#ffc04a', 1.2); this.slow(.16); }
+  parry(c) { this.parries++; this.audio.parry(c.p); c.mouth(A); this.fx.star(A, 1.3, .2); this.fx.ring(A, 1.4); this.score(150, null); this.bonus.gain(.5); this.ui.pop(A, 'CRACKED!', '#ffc04a', 1.2); this.slow(.16); }
   break(c, q, dir, pw) { this.calm = 0; const at = B.copy(q.d.c).applyMatrix4(q.o.matrixWorld).clone(); this.debris.spawn(q, c.s.scale, c.st === 'charge' || c.st === 'lunge' ? A.set(Math.sin(c.yaw) * 2, 0, Math.cos(c.yaw) * 2).clone() : new THREE.Vector3(), dir, pw * (c.s.boss ? 1.7 : 1), c.r.skin); const r = q.d.h.length() * c.s.scale; this.fx.burst(at, Math.min(12, 2 + r * 9), 2.2, .02 + r * .012); this.audio.shatter(at, clamp(r * 1.1, .25, 2)); this.fx.puff(at, 1, r * 1.2); }
   hurt(n, from) { if (this.state !== 'play') return; if (this.bonus.shield > 0) { this.bonus.shield--; this.audio.parry(this.player.head); this.shake(.5); A.copy(this.player.head).setZ(this.player.head.z - .8); this.fx.ring(A, .8, .3); this.ui.pop(A.clone(), 'BLOCKED!', '#8fc0ff', 1.2); return; } this.player.hp -= n; this.heat = Math.max(0, this.heat - .35); this.hurtV = 1; this.combo = 1; this.chain = 0; this.audio.hurt(); this.shake(1); this.ui.rumble?.(1); if (this.player.hp <= 0) this.end(false); }
-  end(win) { this.bossAt = this.bossHp(); this.state = win ? 'won' : 'lost'; this.endT = 0; const acc = this.shots ? Math.min(1, this.hits / this.shots) : 0; if (win) this.pts += this.player.hp * 1000; this.reached = STAGE.i; this.rank = win ? (acc > .7 && this.player.hp >= 4 ? 'S' : acc > .55 ? 'A' : acc > .4 ? 'B' : 'C') : 'D'; this.acc = acc; if (this.pts > this.best) { this.best = this.pts; localStorageSet('kiln-best', this.pts); this.rec = true; } else this.rec = false; this.audio.inten = 0; this.audio.sting(win ? 'win' : 'lose'); if (!win) for (const c of this.cs) if (!c.dead) c.die(true); this.gobs.length = 0; this.rings.length = 0; this.hearts.length = 0; }
+  end(win) { this.bossAt = this.bossHp(); this.state = win ? 'won' : 'lost'; this.endT = 0; const acc = this.shots ? Math.min(1, this.hits / this.shots) : 0; if (win) this.pts += this.player.hp * 1000; this.reached = STAGE.i; this.rank = win ? (acc > .7 && this.player.hp >= 4 ? 'S' : acc > .55 ? 'A' : acc > .4 ? 'B' : 'C') : 'D'; this.acc = acc; if (this.pts > this.best) { this.best = this.pts; localStorageSet('kiln-best', this.pts); this.rec = true; } else this.rec = false; this.audio.inten = 0; this.audio.sting(win ? 'win' : 'lose'); if (!win) for (const c of this.cs) if (!c.dead) c.die(true); this.gobs.length = 0; this.rings.length = 0; this.hearts.length = 0; this.blades = []; this.wares = []; this.shell = null; }
   // bend the shot a little toward the nearest part near the crosshair. Plates get a wider bend, aimed where they will be
   assist(o, d, sp = 150, cone = .036, k = .6) {
     let best = 1, tgt = null, pull = k; const near = (p, lim, w) => { const l = p.sub(o).length(), a = p.angleTo(d) / lim; if (a < best) { best = a; tgt = p.clone().divideScalar(l); pull = w; } };
@@ -251,6 +259,16 @@ export class Game {
     for (const a of side) { const e = aim.clone().applyAxisAngle(UP, a); if (gun === 2) { e.x += rnd(-.012, .012); e.y += rnd(-.012, .012); e.normalize(); } this.bolts.push({ p: o.clone(), d: e, sp, dmg: [2, 0, 1.15, 5][gun] * hot, t: 0, r: gun === 3 ? .075 : .02, pad: gun === 3 ? .16 : .06, shot, boom: gun === 3 }); }
   }
   gob(from, dur, dmg, side = 0) { const h = this.player.head, to = A.set(h.x + side * .35, h.y - .12, h.z), v = to.clone().sub(from).divideScalar(dur); v.y += .5 * 5.2 * dur; this.gobs.push({ p: from.clone(), v, t: 0, dur, r: .13 * (dmg > 1 ? 1.5 : 1.15), dmg: 1 }); this.fx.flash(from, .9); }
+  // a violet wall that cannot be shot. duck: get under it. side: it fills one side and the middle, so step to the other
+  blade(from, k, s = 1) { const P = this.player, z = Math.min(from.z, -4); this.blades.push({ k, s, z, t: 0, v: 6.2 * Math.sqrt(this.diff), y: P.tall - .20, x: P.cx - s * .08 }); this.audio.blade(from); this.ui.pop(new THREE.Vector3(P.cx, P.tall + .12, P.head.z - 2.4), k === 'duck' ? 'DUCK!' : s > 0 ? 'GO LEFT!' : 'GO RIGHT!', '#d9b8ff', 1.5); }
+  dodged() { this.dodges = (this.dodges || 0) + 1; this.score(100, null); this.bonus.gain(.34); this.audio.sting('drop'); const P = this.player; this.ui.pop(new THREE.Vector3(P.cx, P.tall - .1, P.head.z - 1.8), 'DODGED!', '#d9b8ff', 1.1); }
+  bomb(from, by) { const h = this.player.head, dur = 2.7, v = new THREE.Vector3(h.x, .3, h.z - .5).sub(from).divideScalar(dur); v.y += .5 * 5.2 * dur; this.gobs.push({ p: from.clone(), v, t: 0, dur, r: .24, dmg: 1, bomb: 1, by }); this.fx.flash(from, 1.6); this.audio.boom(from); if (!this.told) { this.told = 1; this.ui.pop(from.clone().setY(from.y + .8), 'SHOOT IT BACK!', '#ffc04a', 1.8); } }
+  // a shot or the boomerang meets something in the air. Glaze bursts; a bomb turns round and goes home
+  swat(q) {
+    if (!q.bomb) { const i = this.gobs.indexOf(q); if (i >= 0) this.gobs.splice(i, 1); this.fx.burst(q.p, 14, 3); this.fx.flash(q.p, 1.1); this.audio.hit(q.p, 5); this.score(40, q.p); return; }
+    if (q.back) return; q.back = 1; q.t = 0; q.dur = .75; const to = q.by && !q.by.dead ? q.by.mouth(A).clone() : new THREE.Vector3(q.p.x - q.v.x, .3, q.p.z - q.v.z); q.v.copy(to).sub(q.p).divideScalar(q.dur); q.v.y += .5 * 5.2 * q.dur; this.fx.star(q.p, 1.2, .15); this.audio.clang(q.p); this.score(80, q.p);
+  }
+  stolen(w) { w.st = 'lost'; this.ui.pop(w.p.clone().setY(1.6), 'STOLEN!', '#ff7a3a', 1.6); this.hurt(1, w.p); }
   wave3(at) { this.rings.push({ p: at.clone(), r: .5, hit: false }); }
 
   update(dt0) {
@@ -258,9 +276,9 @@ export class Game {
     if (this.state === 'play') {
       this.wt += dt; this.runT += dt0; if (this.chainT > 0 && (this.chainT -= dt0) <= 0) { this.combo = 1; this.chain = 0; }
       this.pace = this.diff * (1.2 + this.heat * .3); while (this.q.length && (this.q[0][1] <= this.wt || (this.wt > 1 && this.alive() === 0 && (this.quiet = (this.quiet || 0) + dt) > .9)) && this.alive() < 8 + this.heat * 3) { this.quiet = 0; const s = this.q.shift(); this.spawn(s[0], { a: s[2], ...s[3] }); if (s[1] > this.wt) { const sh = s[1] - this.wt; for (const x of this.q) x[1] -= sh; } }
-      this.level.onTick?.(this, dt); const W = this.level.waves;
+      this.level.onTick?.(this, dt); SHELL.tick(this, dt); const W = this.level.waves;
       if (!this.q.length && !this.alive() && this.wt > 0 && !this.bonus.choosing()) {
-        if (this.gap === undefined) { this.gap = this.w.boss ? 3 : 1.3; if (this.w.skeet) { const all = this.smashed >= this.w.skeet; if (all) { this.player.hp = Math.min(this.maxHp + 1, this.player.hp + 1); this.score(1000, null); } this.ui.banner(this.smashed + ' OF ' + this.w.skeet, all ? 'Clean sweep. One extra life' : 'Keep them all in the air next time', 2.2); this.audio.sting(all ? 'up' : 'wave'); this.gap = 2.2; } else if (this.w.boss && STAGE.i < LEVELS.length - 1) { this.ui.banner('CLEARED', this.level.name, 3); this.audio.sting('win'); } }
+        if (this.gap === undefined) { this.gap = this.w.boss ? 3 : 1.3; if (this.w.skeet) { const all = this.smashed >= this.w.skeet; if (all) { this.player.hp = Math.min(this.maxHp + 1, this.player.hp + 1); this.score(1000, null); } this.ui.banner(this.smashed + ' OF ' + this.w.skeet, all ? 'Clean sweep. One extra life' : 'Keep them all in the air next time', 2.2); this.audio.sting(all ? 'up' : 'wave'); this.gap = 2.2; } else if (this.w.heist) { const n = this.wares.filter((x) => x.st !== 'lost').length; if (n === 3) { this.player.hp = Math.min(this.maxHp + 1, this.player.hp + 1); this.score(1000, null); } this.ui.banner(n + ' OF 3 SAFE', n === 3 ? 'Nothing stolen. One extra life' : 'They got away with ' + (3 - n), 2.2); this.audio.sting(n === 3 ? 'up' : 'wave'); this.gap = 2.2; } else if (this.w.boss && STAGE.i < LEVELS.length - 1) { this.ui.banner('CLEARED', this.level.name, 3); this.audio.sting('win'); } }
         else if ((this.gap -= dt0) <= 0) { this.gap = undefined; if (this.wave < W.length - 1) { if (this.offered !== this.wave && (this.wave === 0 || this.wave === W.length - 2) && this.bonus.offer()) { this.offered = this.wave; this.gap = .5; return this.tail(dt, dt0); } if (!this.w.skeet) this.player.hp = Math.min(Math.max(this.maxHp, this.player.hp), this.player.hp + 1); this.begin(this.wave + 1); } else if (STAGE.i < LEVELS.length - 1) { this.player.hp = Math.max(this.player.hp, Math.min(this.maxHp, this.player.hp + 2)); this.state = 'travel'; this.audio.inten = 1; this.ui.travel(STAGE.i + 1, () => this.enter()); } else this.end(true); }
       }
     } else if (this.state === 'title' && this.target.dead) { this.start(); }
@@ -273,18 +291,21 @@ export class Game {
     // bolts
     this.bolts = this.bolts.filter((b) => {
       const len = b.sp * dt; let hit = null, best = len; for (const c of this.cs) { const h = c.hit(b.p, b.d, best, b.pad); if (h) { hit = h; best = h.t; } }
-      let gi = -1; this.gobs.forEach((q, i) => { A.copy(q.p).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(q.p) < q.r + .14) { gi = i; best = t; hit = null; } });
+      let gi = -1; this.gobs.forEach((q, i) => { if (q.back) return; A.copy(q.p).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(q.p) < q.r + .14) { gi = i; best = t; hit = null; } });
       let hi = -1; this.hearts.forEach((q, i) => { A.copy(q.p).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(q.p) < q.r + .13) { hi = i; best = t; hit = null; gi = -1; } });
       const jar = this.bonus.struck(b.p, b.d, best); if (jar) { if (!b.shot.hit) { b.shot.hit = true; this.hits++; } this.bonus.take(jar.j); return false; }
       if (hi >= 0) { const q = this.hearts.splice(hi, 1)[0]; this.fx.burst(q.p, 16, 3.4); this.fx.puff(q.p, 3, .6, 1); this.audio.hit(q.p, 6); if (!b.shot.hit) { b.shot.hit = true; this.hits++; } this.score(60, q.p); return false; }
-      if (gi >= 0) { const q = this.gobs.splice(gi, 1)[0]; this.fx.burst(q.p, 14, 3); this.fx.flash(q.p, 1.1); this.audio.hit(q.p, 5); if (!b.shot.hit) { b.shot.hit = true; this.hits++; } this.score(40, q.p); return false; }
-      if (hit) { const pt = B.copy(b.p).addScaledVector(b.d, hit.t).clone(); if (!b.shot.hit) { b.shot.hit = true; if (this.state === 'play') this.hits++; this.ui.hitmark?.(); } this.fx.flash(pt, .42); this.fx.star(pt, .3); this.fx.burst(pt, 3, 2.4, .016); hit.c.damage(hit.q, b.dmg, pt, b.d, b.src); if (b.boom) this.blast(pt, 3, true); return false; }
+      if (gi >= 0) { this.swat(this.gobs[gi]); if (!b.shot.hit) { b.shot.hit = true; this.hits++; this.bonus.gain(.06); } return false; }
+      if (hit) { const pt = B.copy(b.p).addScaledVector(b.d, hit.t).clone(); if (!b.shot.hit) { b.shot.hit = true; if (this.state === 'play') this.hits++; this.bonus.gain(.06); this.ui.hitmark?.(); } this.fx.flash(pt, .42); this.fx.star(pt, .3); this.fx.burst(pt, 3, 2.4, .016); hit.c.damage(hit.q, b.dmg, pt, b.d, b.src); if (b.boom) this.blast(pt, 3, true); return false; }
       b.p.addScaledVector(b.d, len); b.t += dt; if (b.p.y < .02 && b.p.x ** 2 + b.p.z ** 2 < STAGE.ground ** 2) { this.fx.flash(b.p, .3); this.fx.addSplat(b.p.x, b.p.z, .12); this.fx.burst(b.p.setY(.03), 3, 1.4, .012); if (b.boom) this.blast(b.p.clone(), 3, true); return false; } if (b.p.y < -.6) { this.fx.splash(b.p.x, b.p.z, .4); return false; } return b.t < (b.life || 1.6);
     });
     // gobs of glaze
-    this.gobs = this.gobs.filter((q) => { q.v.y -= 5.2 * ed; q.p.addScaledVector(q.v, ed); q.t += ed; if (Math.random() < dt * 40) this.fx.glow.add({ x: q.p.x, y: q.p.y, z: q.p.z, s0: q.r * 2.6, s1: .02, life: .3, r: 1, gr: .35, b: .05, a: .5 }); if (q.t > q.dur * .97) { if (q.p.distanceTo(this.player.head) < .6) this.hurt(1, q.p); this.fx.burst(q.p, 16, 3); return false; } return true; });
+    this.gobs = this.gobs.filter((q) => { q.v.y -= 5.2 * ed; q.p.addScaledVector(q.v, ed); q.t += ed; if (Math.random() < dt * 40) this.fx.glow.add({ x: q.p.x, y: q.p.y, z: q.p.z, s0: q.r * 2.6, s1: .02, life: .3, r: 1, gr: .35, b: .05, a: .5 }); if (q.bomb && Math.random() < dt * 30) this.fx.puff(q.p, 1, .25, 1, .2); if (q.t > q.dur * .97) { if (q.bomb) { const at = q.p.clone(); if (q.back) { const c = q.by; if (c && !c.dead) { c.glaze = 0; c.wear(); c.damage(c.core(), 40, at, q.v.clone().normalize(), 'blast'); } this.blast(at, 2.6, true); this.ui.pop(at.clone().setY(at.y + .6), 'RETURNED!', '#ffc04a', 1.5); this.bonus.gain(.34); } else this.blast(at.setY(.2), 1.9); return false; } if (q.p.distanceTo(this.player.head) < .6) this.hurt(1, q.p); this.fx.burst(q.p, 16, 3); return false; } return true; });
     this.hearts = this.hearts.filter((q) => { q.t += dt; const k = q.t / q.life; q.r = .15 + .09 * k + Math.sin(q.t * (6 + k * 16)) * .02; q.p.y += Math.sin(q.t * 3) * dt * .1; if (Math.random() < dt * 25) this.fx.glow.add({ x: q.p.x + rnd(-.5, .5), y: q.p.y - .4, z: q.p.z + rnd(-.5, .5), vy: 1.2, s0: .10, s1: .02, life: .4, r: 1, gr: .4, b: .05, a: .8 }); if (k < 1) return true; this.fx.flash(q.p, 1.8, 1, .5, .1, .4); this.fx.ring(q.p, 1.8); this.audio.growl(q.p, 1); this.spawn(q.kind, { at: q.p, reborn: 1 }); this.ui.pop(q.p, 'REFIRED!', '#ff7a3a', 1.1); return false; });
     for (const r of this.rings) { r.r += ed * 6.4; const h = this.player.head; if (!r.hit && Math.hypot(h.x - r.p.x, h.z - r.p.z) < r.r) { r.hit = true; this.hurt(1, r.p); } } this.rings = this.rings.filter((r) => r.r < 13);
+    const P = this.player, h = P.head; if (!this.blades.length) { P.tall += (h.y - P.tall) * Math.min(1, dt0 * (h.y > P.tall ? 4 : .15)); P.cx += (h.x - P.cx) * Math.min(1, dt0 * .6); }
+    this.blades = this.blades.filter((b) => { const z = b.z; b.z += b.v * ed; b.t += ed; if (z < h.z && b.z >= h.z) { if (b.k === 'duck' ? h.y > b.y - .08 : (h.x - b.x) * b.s > -.10) { this.hurt(1, h); this.fx.flash(h, 2, .6, .3, 1, .3); } else if (this.state === 'play') this.dodged(); } return b.z < h.z + 2.5; });
+    for (const w of this.wares) { if (w.st === 'held') { if (!w.by || w.by.dead) w.st = 'home'; else w.p.copy(w.by.p).setY(w.by.p.y + .78); } else if (w.st === 'home') w.p.lerp(w.home, Math.min(1, dt * 5)); }
     this.debris.update(dt);
     this.bonus.update(dt, this.state === 'play');
     this.fx.update(dt); this.shakeV = Math.max(0, this.shakeV - dt0 * 2.5); this.hurtV = Math.max(0, this.hurtV - dt0 * .9); return dt;
@@ -293,8 +314,9 @@ export class Game {
   toTitle() { this.clear(); this.player.hp = 5; this.title(); }
   restart() { this.clear(); this.start(); }
   // after a loss the level starts over, with the score you walked in with
-  retry() { const p = this.pts0 || 0; this.start(this.perk0); this.pts = this.pts0 = p; }
-  clear() { for (const c of this.cs) if (!c.dead) { c.dead = true; c.r.dispose(); } this.cs = []; for (const d of this.debris.list) this.debris.kill(d); this.debris.list = []; this.bonus.clear(); this.bolts = []; this.gobs = []; this.rings = []; this.hearts = []; this.soon = []; this.ropes = []; this.q = []; this.gap = undefined; this.again = false; this.hurtV = this.shakeV = 0; this.slowT = 0; this.scale = 1; }
+  // and at the round you fell in, with the upgrades you had
+  retry() { const p = this.pts0 || 0, w = this.wave, k = { ...this.bonus.perks }; this.start(k); this.pts = this.pts0 = p; if (w > 0) this.begin(w); }
+  clear() { for (const c of this.cs) if (!c.dead) { c.dead = true; c.r.dispose(); } this.cs = []; for (const d of this.debris.list) this.debris.kill(d); this.debris.list = []; this.bonus.clear(); this.bolts = []; this.gobs = []; this.rings = []; this.hearts = []; this.blades = []; this.wares = []; this.shell = null; this.soon = []; this.ropes = []; this.q = []; this.gap = undefined; this.again = false; this.hurtV = this.shakeV = 0; this.slowT = 0; this.scale = 1; }
   titleAgain() { const s = this.state; this.title(); this.state = s; this.again = true; }
 }
 function localStorageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }

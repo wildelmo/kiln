@@ -12,13 +12,13 @@ button{font:inherit;font-size:20px;min-height:58px;padding:12px 28px 14px;border
 #track{width:min(320px,70vw);height:12px;border-radius:9px;background:#0b1f6e;overflow:hidden}#bar{height:100%;width:0;background:#f2a531}.ready #track,.ready #load{display:none}
 #keys,#note{font-size:14px;max-width:62ch;margin:0;display:none}.ready #keys,.ready #note{display:block}
 .play #menu{display:none}#x{display:none;position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px;border:3px solid #fdf6e6;border-radius:50%;box-shadow:0 0 0 2px #1230a4;pointer-events:none}.play #x{display:block}.xr #x{display:none}#x.h{animation:h .18s}@keyframes h{0%{transform:scale(1.7);border-color:#f2a531}}
-#pad{display:none}@media(pointer:coarse){.play #pad{display:block}.play #x{display:block}}#pad button{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));min-height:72px;padding:8px 18px;font-size:16px}#bfire{right:18px;width:104px}#bgrab{left:18px;width:104px}#bmenu{left:18px;top:max(14px,env(safe-area-inset-top));bottom:auto!important;min-height:48px!important}#bswap{right:134px;min-height:52px!important}
+#pad{display:none}@media(pointer:coarse){.play #pad{display:block}.play #x{display:block}}#pad button{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));min-height:72px;padding:8px 18px;font-size:16px}#bfire{right:18px;width:104px}#bgrab{left:18px;width:104px}#bmenu{left:18px;top:max(14px,env(safe-area-inset-top));bottom:auto!important;min-height:48px!important}#bswap{right:18px;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 84px)!important;min-height:52px!important}#bl,#br,#bd{min-height:52px!important;padding:6px 10px!important}#bl{left:calc(50% - 142px);width:80px}#bd{left:calc(50% - 54px);width:108px}#br{left:calc(50% + 62px);width:80px}
 </style></head><body>
 <div id="x"></div>
 <div id="menu"><div id="load">Loading</div><div id="track"><div id="bar"></div></div>
 <div class="row"><button id="vr" hidden>Enter VR</button><button id="flat">Play on this screen</button></div>
-<p id="keys">Mouse aims and shoots. Right mouse or E throws your boomerang, and it always comes back. Shoot floating jars for power-ups. R reloads, Q swaps guns, Esc or P opens the menu.</p><p id="note"></p></div>
-<div id="pad"><button id="bmenu" class="alt">Menu</button><button id="bgrab" class="alt">Throw</button><button id="bswap" class="alt">Swap</button><button id="bfire">Fire</button></div>
+<p id="keys">Mouse aims and shoots. Right mouse or E throws your boomerang once it has charged. You cannot shoot violet walls: A and D step aside, S ducks. Shoot floating jars for power-ups. R reloads, Q swaps guns, Esc or P opens the menu.</p><p id="note"></p></div>
+<div id="pad"><button id="bmenu" class="alt">Menu</button><button id="bgrab" class="alt">Throw</button><button id="bswap" class="alt">Swap</button><button id="bl" class="alt">Left</button><button id="bd" class="alt">Duck</button><button id="br" class="alt">Right</button><button id="bfire">Fire</button></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module" src="./src/main.js"></script>
 </body></html>

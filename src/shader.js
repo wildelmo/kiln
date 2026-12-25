@@ -92,7 +92,8 @@ const FRAG = /* glsl */`
         else if (sk<2.5) { body=mix(vec3(.62,.035,.015),body,hotp); glz=vec3(.40,.012,.006); }
         else if (sk<3.5) { body=glz=vec3(.80,.74,.63); }
         else if (sk<4.5) { body=vec3(.055,.042,.038); glz=vec3(.030,.018,.016); }
-        else { body=mix(vec3(.10,.42,.24),body,hotp*.5); glz=vec3(.01,.22,.12); }
+        else if (sk<5.5) { body=mix(vec3(.10,.42,.24),body,hotp*.5); glz=vec3(.01,.22,.12); }
+        else { body=mix(vec3(.34,.10,.62),body,hotp*.5); glz=vec3(.15,.02,.38); }
       }
     #endif
 

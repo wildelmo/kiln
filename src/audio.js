@@ -41,6 +41,7 @@ const BANK = {
   flap: [3, .3, .05, (s, o) => { s.hiss(o, 'bandpass', 500, 1400, .09, .7, 1.2, 0, .03); s.clink(o, 1500 + R() * 500, .05, .05, .02); }],
   winch: [1, 1.6, .3, (s, o) => { for (let i = 0; i < 9; i++) { s.clink(o, 240 + (i % 2) * 60, .22, .07, i * .16); s.hiss(o, 'lowpass', 700, 300, .07, .5, 1, i * .16); } }],
   wave: [1, 1.6, .5, melody([0, 7, 12, 15])], win: [1, 2.2, .5, melody([0, 4, 7, 12, 16, 19, 24])], lose: [1, 2, .5, melody([12, 8, 5, 0, -7])], up: [1, 1.6, .5, melody([0, 5, 9, 12])], drop: [1, 1, .5, melody([12, 19])],
+  blade: [1, 1.0, .25, (s, o) => { s.hiss(o, 'bandpass', 300, 3400, .85, .9, 3, 0, .55); s.tone(o, 98, 392, .85, .35, 'sawtooth', 0, .6); s.tone(o, 147, 588, .85, .2, 'square', 0, .6); }],
   kettle: [3, .35, .12, (s, o) => { s.tone(o, 420, 110, .08, .8, 'triangle'); s.hiss(o, 'bandpass', 3000, 900, .06, .8, .9); }],
 };
 
@@ -120,6 +121,7 @@ export class AudioKit {
   grab() { this.play('grab', null, .5, 1, 2); }
   toss(p) { this.play('toss', p, .7, 1, 2); }
   flap(p) { if (this.gate('flap', 110)) this.play('flap', p, .6, 1, 0); }
+  blade(p) { this.play('blade', p, .9, 1, 2); }
   winch() { this.play('winch', null, .5, 1, 2); }
   sting(kind) { this.play(kind, null, .6, 1, 2); }
 }
