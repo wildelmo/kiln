@@ -176,8 +176,8 @@ const FRAG = /* glsl */`
         c = mix(c, lava(.55+.4*n2), clamp(cr*1.4,0.,1.));
       }
 { // about to attack: the crackle blazes and the silhouette burns, the glaze itself darkens
-        float wide=1.-smoothstep(.10,.30,t.r), rim=pow(1.-nv,1.4), q=clamp(vI.z*(wide*.95+rim*.75)*(.8+.2*uPulse)*1.15,0.,1.);
-        c = mix(c*(1.-.55*vI.z), lava(.56+.30*n2+.10*uPulse), q);
+        float wide=1.-smoothstep(.10,.30,t.r), rim=pow(1.-nv,1.4), q=smoothstep(.34,.52,vI.z*(wide+rim*.8)*(.88+.12*uPulse));
+        c = mix(c*(1.-.45*vI.z), lava(.56+.30*n2+.10*uPulse), q);
       }
       c = mix(c, vec3(5.,3.6,2.2), vI.y*.7);
     #endif
