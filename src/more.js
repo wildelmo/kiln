@@ -28,7 +28,7 @@ BRAINS.cup = {
 };
 
 BRAINS.urn = {
-  boot() { this.ang = this.a * 1.45; this.far = rim(this.ang) - .7; this.R = this.far; this.p.y = -3; this.need = 4; this.place(); },
+  boot() { this.raw = 0; this.wear(); this.ang = this.a * 1.45; this.far = rim(this.ang) - .7; this.R = this.far; this.p.y = -3; this.need = 4; this.place(); },
   place() { this.p.x = Math.sin(this.ang) * this.R; this.p.z = PLAYER_Z - Math.cos(this.ang) * this.R; },
   glow() { return this.wind ? this.wind : this.moving ? .3 : 0; },
   urn(dt, g, h) {
@@ -50,13 +50,13 @@ BRAINS.doll = {
     if (this.st === 'enter') { this.p.y += dt * 2.4; if (this.p.y >= 0) { this.p.y = 0; this.go('sit'); } }
     else if (this.st === 'sit') {
       this.pose = lerp(this.pose, .6, dt * 6); if (this.tt < this.next) return; this.next = .38;
-      if (this.dist() < 2.8) { if (g.token(this)) { this.go('wind'); this.windup(.8 + this.gen * .12, 200 + this.gen * 120); } else this.next = .2; return; }
+      if (this.dist() < 2.8) { if (g.time > (g.dollT || 0) && g.token(this)) { g.dollT = g.time + 2; this.at = h.clone(); this.go('wind'); this.windup(.8 + this.gen * .12, 200 + this.gen * 120); } else this.next = .2; return; }
       this.from = this.p.clone(); A.copy(h).sub(this.p).setY(0); const d = A.length(), step = Math.min(d - 2.3, 1.9 - this.gen * .3); A.multiplyScalar(step / d); this.to = this.p.clone().add(A); this.to.x += rnd(-.5, .5); this.to.y = 0; this.go('hop');
     }
     else if (this.st === 'hop') { this.pose = -1; if (this.leap(this.to, .42, .5)) { this.p.y = 0; g.audio.step(this.p, 2 - this.gen * .6); if (!this.gen) g.fx.puff(this.p, 3, .6); this.go('sit'); } }
-    else if (this.st === 'wind') { this.pose = lerp(this.pose, 1, dt * 7); if (this.tt > .8) { this.from = this.p.clone(); this.to = h.clone(); this.to.y -= .5; this.go('slam'); } }
-    else if (this.st === 'slam') { this.pose = -1; if (this.leap(this.to, .4, .4)) { if (this.p.distanceTo(h) < 1.1) this.strike(); this.wind = 0; this.from = this.p.clone(); A.copy(this.p).sub(h).setY(0).normalize(); this.to = new THREE.Vector3(h.x, 0, h.z).addScaledVector(A, 4); this.go('hopback'); } }
-    else if (this.st === 'hopback') { if (this.leap(this.to, .6, .8)) { this.p.y = 0; this.go('sit'); } }
+    else if (this.st === 'wind') { this.pose = lerp(this.pose, 1, dt * 7); if (this.tt > .8) { this.from = this.p.clone(); this.to = this.at.clone(); this.to.y -= .3; this.go('slam'); } } // it jumps at where you were when it crouched: step away
+    else if (this.st === 'slam') { this.pose = -1; if (this.leap(this.to, .4, .4)) { if (this.p.distanceTo(h) < .62) this.strike(); else g.dodged(); this.wind = 0; this.from = this.p.clone(); A.copy(this.p).sub(h).setY(0).normalize(); this.to = new THREE.Vector3(h.x, 0, h.z).addScaledVector(A, 4); this.go('hopback'); } }
+    else if (this.st === 'hopback') { if (this.leap(this.to, .6, .8)) { this.p.y = 0; this.next = 2.4 + this.gen * .5; this.go('sit'); } }
     else if (this.st === 'stun') { this.pose = lerp(this.pose, 0, dt * 6); this.p.y = Math.max(0, this.p.y - dt * 6); if (this.tt > this.stun) this.go('sit'); }
   },
   last() { const g = this.g; if (this.gen < 2 && g.state === 'play') { for (const s of [-1, 1]) g.spawn('doll', { gen: this.gen + 1, size: [.66, .44][this.gen], at: { x: this.p.x + s * .55, z: this.p.z }, a: this.a }); if (!this.gen) g.ui.pop(A.copy(this.p).setY(1.6).clone(), 'TWO MORE!', '#ffc04a', 1.3); } return false; },
@@ -75,6 +75,14 @@ BRAINS.lob = {
     else if (this.st === 'stun') { if (this.tt > this.stun) this.go('idle'); }
   },
   pose3(set, t, P, G, stag) { const c = Math.max(0, P), f = Math.max(0, -P), b = this.B.body.o; b.position.y = .55 - c * .12 + Math.abs(Math.sin(G * 3)) * .04; b.rotation.set(-c * .3 + f * .3 + stag, 0, Math.sin(G * 3) * .05); b.scale.setScalar(1 + f * .08); for (let i = 0; i < 3; i++) set('leg' + i, Math.sin(G * 3 + i * 2.1) * .4 * Math.min(1, this.sp)); },
+};
+
+// a gold cup that crosses the floor once a level. It is worth a present
+BRAINS.goldie = {
+  boot(g) { const s = Math.random() < .5 ? 1 : -1, z = rnd(-4.5, -1.5), R = Math.sqrt(Math.max(1, STAGE.R ** 2 - z * z)); this.p.set(-s * R, 0, z); this.out = new THREE.Vector3(s * (R + .3), 0, z + rnd(-1, 1)); this.need = 0; this.st = 'run'; g.audio.sting('drop'); g.ui.pop(new THREE.Vector3(-s * R * .8, 1.7, z), 'GOLD ONE!', '#ffc04a', 1.6); },
+  goldie(dt, g) { this.face(this.out, dt * 9); this.p.y = Math.abs(Math.sin(this.t * 9)) * .4; if (Math.random() < dt * 30) g.fx.glow.add({ x: this.p.x + rnd(-.2, .2), y: this.p.y + rnd(.2, .7), z: this.p.z + rnd(-.2, .2), vy: .8, s0: .12, s1: .02, life: .5, r: 1, gr: .78, b: .25, a: .9 }); if (this.walk(this.out.x, this.out.z, 4.0, dt)) this.vanish(); },
+  last() { const g = this.g, at = this.p.clone().setY(1.2); g.bonus.gift(at); g.score(500, null); g.ui.pop(at.clone().setY(1.8), 'JACKPOT!', '#ffc04a', 1.8); return false; },
+  pose3(...a) { return BRAINS.cup.pose3.apply(this, a); },
 };
 
 // ---- the shell game: an ember goes under one cup, the cups trade places, you shoot the one you think it is
