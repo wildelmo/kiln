@@ -26,6 +26,8 @@ Play: https://wildelmo.github.io/kiln/ (open it in the Quest browser and press *
 
 Every round asks for something different: guard your three gold pots from teacup thieves, keep your eyes on the tall jars that only move when you look away, break nesting pots that split in two, shoot bombs back at the mortar that threw them, follow the ember in the shell game, and duck or side-step violet walls, which cannot be shot. Every boss throws those walls too, more of them as it weakens. If you fall, you start again at the round you fell in.
 
+A chain of five lights the gun for seven seconds of **white heat**: double damage, fat shots, no reloading. Once a level a gold cup runs across the floor; break it for a present. One round in every level gets a random twist, and inside the kiln there is a gold cup to keep in the air. Bosses call for help at half health, and ease off a little each time one beats you.
+
 The boomerang has to charge: landed shots, dodges, cracked attacks and returned bombs fill it.
 
 For everything that bites: **whatever glows is about to attack. Hit it first.** Solid blue pots stop bullets until the boomerang, an explosion or a close blunderbuss blast cracks them. Red pots explode and take their neighbours along.
