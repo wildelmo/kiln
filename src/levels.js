@@ -33,6 +33,7 @@ export const LEVELS = [
   { id: 'kiln', name: 'INSIDE THE KILN', track: 'kiln', skin: 4, rekindle: true, waves: [
     { name: 'REFIRED', tip: 'Broken pots come back. Shoot the ember they leave', list: [['crab', 0, -.3], ['crab', 1.5, .4], ['hound', 5, 1], ['crab', 8, -.7], ['swift', 9, .3], ['hound', 12, -1], ['crab', 15, .5, PW], ['bull', 18, 0]] },
     { name: 'BOMB TENNIS', tip: BOMB, solo: 1, list: [['lob', 0, -.7], ['lob', 1, .7], ['hound', 4, 1], ['crab', 7, 0, PW], ['lob', 10, 0], ['hound', 13, -1], ['swift', 15, .4], ['lob', 18, -.3], ['crab', 20, .5], ['crab', 20.4, -.5], ['lob', 23, .5]] },
+    { juggle: 18, name: 'KEEP IT UP', tip: 'Shoot the gold cup to keep it out of the fire' },
     { name: 'DARK FIRING', tip: 'Jars move when you look away. Violet cannot be shot', solo: 1, list: [['urn', 0, -.9], ['urn', .6, .9], ['heron', 3, .1, BL], ['urn', 7, 0], ['hound', 9, 1], ['heron', 12, -.6, BL], ['urn', 14, .6], ['urn', 15, -.6], ['bull', 18, 0, G1], ['urn', 21, .3]] },
     { name: 'THE PHOENIX', tip: 'Hit the glowing throat. Stop the swoop', boss: 1, list: [['heron', 0, 0, { brain: 'phoenix', boss: 1, size: 1.9, hp: 6 }]] },
   ] },

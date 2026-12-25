@@ -85,6 +85,22 @@ BRAINS.goldie = {
   pose3(...a) { return BRAINS.cup.pose3.apply(this, a); },
 };
 
+// keep it up: one gold cup, and every shot bats it back into the air. It gets heavier. The floor ends the round
+BRAINS.ball = {
+  boot(g) { this.need = 0; this.st = 'up'; this.p.set(0, 2.2, -2.8); this.v.set(0, 0, 0); this.hang = 2.2; this.hitsN = 0; this.left = g.w.juggle || 20; this.said = Math.ceil(this.left); g.jug = { ok: false, n: 0 }; },
+  ball(dt, g) {
+    this.spin = (this.spin || 0) + dt * (2 + this.v.length()); this.r.root.rotation.set(Math.sin(this.spin) * .25, this.spin, 0); if (this.hang > 0) { this.hang -= dt; this.p.y = 2.2 + Math.sin(this.t * 4) * .06; if (this.hang > 0) return; g.ui.pop(new THREE.Vector3(0, 3.2, -2.8), 'SHOOT IT!', '#ffc04a', 1.6); }
+    const G = 2.2 + this.hitsN * .1; this.v.y -= G * dt; this.p.addScaledVector(this.v, dt);
+    if (Math.abs(this.p.x) > 3.4) { this.p.x = Math.sign(this.p.x) * 3.4; this.v.x *= -.8; } if (this.p.z < -5.5 || this.p.z > -1.2) { this.p.z = Math.max(-5.5, Math.min(-1.2, this.p.z)); this.v.z *= -.8; } if (this.p.y > 6.5) this.v.y = Math.min(this.v.y, 0);
+    this.left -= dt; if (Math.ceil(this.left) < this.said && this.left > 0) { this.said = Math.ceil(this.left); if (this.said <= 5 || this.said % 5 === 0) g.ui.pop(new THREE.Vector3(0, 3.6, -4), '' + this.said, '#fdf6e6', 2); }
+    if (Math.random() < dt * 25) g.fx.glow.add({ x: this.p.x + rnd(-.2, .2), y: this.p.y + rnd(-.1, .4), z: this.p.z, vy: -.5, s0: .14, s1: .02, life: .5, r: 1, gr: .78, b: .25, a: .9 });
+    g.fx.glow.add({ x: this.p.x, y: this.p.y + .75, z: this.p.z, s0: 1.1, s1: 1.0, life: .06, r: 1, gr: .7, b: .2, a: .3 });
+    if (this.left <= 0) { g.jug.ok = true; g.jug.n = this.hitsN; this.die(true); } else if (this.p.y < .35 && this.v.y < 0) { g.jug.n = this.hitsN; g.audio.sting('lose'); this.die(true); }
+  },
+  guard(q, k, pt) { const g = this.g; if (this.hang > 0 || g.time - (this.batT || 0) < .12) return 0; this.batT = g.time; this.hitsN++; this.v.set(rnd(-1.6, 1.6) - this.p.x * .25, 3.6 + Math.min(1.2, this.hitsN * .06), rnd(-1, 1) - (this.p.z + 3.2) * .3); g.fx.star(pt, .9, .14); g.fx.burst(pt, 8, 3); g.score(50 + this.hitsN * 10, pt); g.bonus.gain(.04); return 0; },
+  pose3() {},
+};
+
 // ---- the shell game: an ember goes under one cup, the cups trade places, you shoot the one you think it is
 BRAINS.shellcup = {
   boot() { this.need = 0; this.st = 'sit'; },
