@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>KILN</title>
+<meta name="claude:search" content="KILN is a first-person arcade shooter set in a sunny harbour of giant broken pottery. The player shoots living glazed pots that shatter into shards, over five waves and a boss. It plays with mouse, touch or a VR headset, in cobalt blue, cream and molten orange. Also a VR shooting gallery, wave shooter.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+@font-face{font-family:Bowlby;src:url(vendor/bowlby.woff2) format("woff2");font-display:block}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#1230a4;color:#fdf6e6;font:17px/1.45 Bowlby,"Arial Black",sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;display:block;touch-action:none}
+#menu{position:fixed;inset:auto 0 0;padding:0 20px max(26px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;text-shadow:0 2px 0 #0b1f6e,0 0 12px #0b1f6e}
+.row{display:none;gap:12px;flex-wrap:wrap;justify-content:center}.ready .row{display:flex}
+button{font:inherit;font-size:20px;min-height:58px;padding:12px 28px 14px;border:4px solid #1230a4;border-radius:18px;background:#f2a531;color:#2a1005;cursor:pointer}button:hover{background:#ffc04a}button:focus-visible{outline:4px solid #fdf6e6}.alt{background:#fdf6e6;color:#1230a4}[hidden]{display:none!important}
+#track{width:min(320px,70vw);height:12px;border-radius:9px;background:#0b1f6e;overflow:hidden}#bar{height:100%;width:0;background:#f2a531}.ready #track,.ready #load{display:none}
+#keys,#note{font-size:14px;max-width:62ch;margin:0;display:none}.ready #keys,.ready #note{display:block}
+.play #menu{display:none}#x{display:none;position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px;border:3px solid #fdf6e6;border-radius:50%;box-shadow:0 0 0 2px #1230a4;pointer-events:none}.play #x{display:block}.xr #x{display:none}#x.h{animation:h .18s}@keyframes h{0%{transform:scale(1.7);border-color:#f2a531}}
+#pad{display:none}@media(pointer:coarse){.play #pad{display:block}.play #x{display:block}}#pad button{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));min-height:72px;padding:8px 18px;font-size:16px}#bfire{right:18px;width:104px}#bgrab{left:18px;width:104px}#bswap{right:134px;min-height:52px!important}
+</style></head><body>
+<div id="x"></div>
+<div id="menu"><div id="load">Loading</div><div id="track"><div id="bar"></div></div>
+<div class="row"><button id="vr" hidden>Enter VR</button><button id="flat">Play on this screen</button></div>
+<p id="keys">Mouse aims and shoots. Hold right mouse or E to pull a shard to your hand, let go to throw it. R reloads, Q swaps guns.</p><p id="note"></p></div>
+<div id="pad"><button id="bgrab" class="alt">Grab</button><button id="bswap" class="alt">Swap</button><button id="bfire">Fire</button></div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="./src/main.js"></script>
+</body></html>
