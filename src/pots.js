@@ -145,6 +145,45 @@ species('giant', 2.5, { hp: 90, score: 5000, radius: 1.6, boss: 1 }, (part) => {
     part('foot' + n, 'leg' + n, [0, -.58, 0], 99, (g) => { joint(g, 0, 0, 0, .22); g.mat(m).lathe([[0, -.56], [.42, -.56], [.44, -.48], [.36, -.28], [.30, -.08], [.20, -.02]], { seg: 24, smooth: 20, gold: .7 }); for (let k = -1; k <= 1; k++) g.mat({ ...m, d: -9 }).at(Math.sin(k * .6) * .38, -.47, Math.cos(k * .6) * .38).ball(.11, { seg: 10, rows: 7 }).end(); });
   }
 });
+// five pots standing on each other's heads
+species('totem', 1.45, { hp: 75, score: 4000, radius: 2.6, boss: 1, reach: 4 }, (part) => {
+  const M = [['#8f3f22', '#e4d6bb'], [CREAM, COBALT], ['#a9b79a', '#3f6d52'], ['#6d1a10', OX], [CREAM, '#b4561f']], W = [.98, .86, .92, .78, .66];
+  M.forEach(([body, glaze], i) => part('seg' + i, null, [0, i * .98, 0], 20, (g) => {
+    const m = { body, glaze, rough: .3, uvs: 1.3 }, w = W[i];
+    g.mat(m).lathe([[0, .02], [w * .62, .02], [w * .86, .12], [w, .38], [w * .98, .60], [w * .80, .84], [w * .62, .92], [w * .64, .98], [w * .5, .98], [0, .96]], { seg: 60, smooth: 44, d: (a, y) => Math.max((y - .62) / .2, (.03 - Math.abs(y - .16)) * 30), gold: (a, y) => (Math.sin(a * 2 + i + y * 4) > .3 ? .8 : 0), cav: { a: 0, y: .50, wa: .62, hy: .24, depth: .30 } });
+    const R = (a, y) => [Math.sin(a) * w * 1.0, y, Math.cos(a) * w * 1.0];
+    teeth(g, 11, (t) => { const a = (t - .5) * 1.16; return { p: R(a, .50 + .23 * Math.sqrt(Math.max(0, 1 - (a / .62) ** 2))), ry: a, rx: PI - .1 }; }, { len: .22, w: .13, th: .06, seed: 41 + i, glaze }); teeth(g, 9, (t) => { const a = (t - .5) * 1.1; return { p: R(a, .50 - .23 * Math.sqrt(Math.max(0, 1 - (a / .62) ** 2))), ry: a, rx: .1 }; }, { len: .18, w: .13, th: .06, seed: 51 + i, glaze });
+    for (const s of [-1, 1]) { g.mat({ hot: 1, uvs: 2 }).at(Math.sin(s * .5) * w * .93, .82, Math.cos(s * .5) * w * .93, -.4, s * .5, s * .4).ball(.075, { seg: 10, rows: 6, sy: .5 }).end(); if (i % 2) handle(g, [[s * w * .9, .7, 0], [s * (w + .30), .78, 0], [s * (w + .32), .40, 0], [s * w * .92, .28, 0]], .075, { ...m, d: 9 }); else handle(g, [[s * w * .85, .72, -.1], [s * (w + .25), .98, -.05], [s * (w + .2), 1.25, .15]], .075, m, { d: 3 }); }
+    if (i === 4) { g.mat({ ...m, d: 9 }).at(0, .96, 0).lathe([[.42, 0], [.46, .04], [.30, .16], [.10, .22], [.14, .32], [0, .38]], { seg: 24, smooth: 16 }).end(); teeth(g, 9, (t) => { const a = t * TAU; return { p: [Math.sin(a) * .42, 1.0, Math.cos(a) * .42], ry: a, rx: .5 }; }, { len: .34, w: .13, th: .06, seed: 66, body: '#a34a26' }); }
+  }));
+});
+// the maker: the bisque statue from the hill, awake. One arm, mended in gold, a furnace where the heart goes
+species('marble', 5.2, { hp: 130, score: 12000, radius: 1.6, boss: 1, reach: 3.4 }, (part) => {
+  const m = { body: '#efe9dc', glaze: '#e4dcc9', rough: .5, uvs: .8, gold: .55 }, T = (g, p, o = {}) => g.mat(m).tube(p, { seg: 18, sub: 18, ...o });
+  part('body', null, [0, 1.2, 0], 130, (g) => {
+    const mus = (a, y) => 1 + .035 * Math.cos(a * 2) * ss(.2, .8, y) - (Math.abs(Math.sin(a)) < .07 && Math.cos(a) > 0 && y < .35 ? .035 : 0) + (Math.cos(a) > .3 && y < .3 && y > -.7 ? .018 * Math.cos(y * 21) : 0);
+    g.mat(m).lathe([[0, -1.25], [.70, -1.22], [.76, -.95], [.66, -.45], [.70, 0], [.88, .42], [1.0, .78], [.92, 1.02], [.58, 1.20], [.34, 1.30], [.3, 1.34]], { seg: 84, smooth: 60, squash: .62, wob: mus, gold: (a, y) => (Math.hypot(a > PI ? a - TAU : a, (y - .52) * 1.2) < .95 ? 1 : .35), cav: { a: 0, y: .50, wa: .30, hy: .26, depth: .42 } });
+    for (const s of [-1, 1]) g.mat(m).at(s * .43, .70, .43, .1, s * .35).ball(.36, { seg: 22, rows: 12, sy: .72, squash: .5 }).end();
+    teeth(g, 14, (t) => { const a = t * TAU; return { p: [Math.sin(a) * .26, .50 + Math.cos(a) * .26, .60 - Math.abs(Math.sin(a)) * .05], rz: PI - a, rx: .25, s: .9 }; }, { len: .16, w: .12, th: .05, body: '#efe9dc', glaze: '#c98a2c', seed: 71 }); g.mat({ hot: 1, uvs: 1.6 }).at(0, .50, .38).ball(.17, { seg: 16, rows: 10 }).end();
+  }, { vital: 1 });
+  part('head', 'body', [0, 1.30, .04], 60, (g) => {
+    T(g, [[0, -.1, -.02, .27], [0, .14, .02, .25], [0, .34, .07, .24]], { cap: false });
+    g.mat(m).at(0, .72, .12).lathe([[0, -.52], [.17, -.50], [.27, -.40], [.36, -.18], [.41, .10], [.40, .32], [.30, .50], [.15, .59], [0, .61]], { seg: 52, smooth: 44, squash: 1.10, gold: (a, y) => (Math.sin(a * 2 + y * 5) > .2 ? .9 : .2), wob: (a, y) => 1 - (Math.cos(a) > .5 ? .07 * Math.exp(-(((y - .06) / .07) ** 2)) * (Math.abs(Math.sin(a)) > .12 ? 1 : 0) : 0), cav: { a: 0, y: -.30, wa: .55, hy: .115, depth: .35 } }).end();
+    g.mat(m).at(0, .70, .55, .22).lathe([[.02, .14], [.045, .05], [.075, -.06], [.05, -.10], [0, -.10]].reverse(), { seg: 12, smooth: 10 }).end(); T(g, [[-.31, .85, .42, .045], [-.12, .90, .56, .06], [0, .87, .60, .05], [.12, .90, .56, .06], [.31, .85, .42, .045]], { seg: 10 });
+    for (const s of [-1, 1]) { g.mat({ hot: 1, uvs: 2 }).at(s * .165, .775, .50, 0, s * .3).ball(.066, { seg: 14, rows: 8, sy: .55 }).end(); g.mat(m).at(s * .43, .70, .08, 0, 0, s * -.15).ball(.10, { seg: 10, rows: 8, sy: 1.5, squash: 1.2 }).end(); }
+    for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, r = i % 2 ? .40 : .33; g.mat(m).at(Math.sin(a) * r, 1.02 + (i % 3) * .07, .10 + Math.cos(a) * r * 1.05).ball(.12, { seg: 9, rows: 6 }).end(); }
+    teeth(g, 9, (t) => { const a = (t - .5) * .95; return { p: [Math.sin(a) * .37, .525, .12 + Math.cos(a) * .41], ry: a, rx: PI - .1 }; }, { len: .11, w: .08, th: .04, body: '#efe9dc', glaze: '#efe9dc', seed: 72 });
+  }, { limb: 1 });
+  part('armL', 'body', [-1.02, .92, 0], 40, (g) => { g.mat(m).ball(.37, { seg: 22, rows: 14 }); T(g, [[0, -.05, 0, .30], [0, -.40, .02, .29], [0, -.80, 0, .22], [0, -1.08, 0, .20]]); }, { limb: 1 });
+  part('foreL', 'armL', [0, -1.10, 0], 34, (g) => { joint(g, 0, 0, 0, .21); T(g, [[0, 0, 0, .20], [0, -.28, .02, .235], [0, -.70, 0, .17], [0, -.98, 0, .135]]); g.mat({ body: '#c08a34', metal: 1, rough: .28, uvs: 2 }).at(0, -.90, 0).lathe([[.14, -.06], [.185, -.05], [.19, .05], [.14, .06]], { seg: 24, smooth: 6 }).end(); }, { limb: 1 });
+  part('handL', 'foreL', [0, -1.02, 0], 34, (g) => { g.mat(m).at(0, -.20, 0).ball(.24, { seg: 20, rows: 12, sy: 1.0, squash: .55 }).end(); for (let k = 0; k < 4; k++) T(g, [[(k - 1.5) * .115, -.34, 0, .075], [(k - 1.5) * .13, -.56, .06, .07], [(k - 1.5) * .13, -.74, .18, .058]], { seg: 10, sub: 9 }); T(g, [[.18, -.12, .03, .08], [.32, -.28, .12, .072], [.34, -.44, .22, .055]], { seg: 10, sub: 9 }); }, { limb: 1 });
+  part('stump', 'body', [1.02, .92, 0], 40, (g) => { g.mat(m).ball(.37, { seg: 22, rows: 14 }); g.mat({ ...m, gold: 1 }).tube([[0, -.05, 0, .30], [.04, -.30, .02, .29], [.06, -.48, 0, .25]], { seg: 20, sub: 14, cap: false }); g.mat({ hot: 1, uvs: 1.6 }).at(.06, -.44, 0).ball(.21, { seg: 14, rows: 8, sy: .5 }).end(); teeth(g, 11, (t) => { const a = t * TAU; return { p: [.06 + Math.sin(a) * .23, -.46, Math.cos(a) * .23], ry: a, rx: PI + .1 }; }, { len: .26, w: .15, th: .06, body: '#efe9dc', glaze: '#c98a2c', seed: 73 }); }, { limb: 1 });
+});
+// four fingers and a thumb, closing over the edge of the plate you stand on
+species('grip', 1, { hp: 60, score: 800, radius: 9, boss: 1, reach: 1.4 }, (part) => {
+  const m = { body: '#efe9dc', glaze: '#e4dcc9', rough: .5, uvs: .5, gold: .8 };
+  [-1.18, -.78, .78, 1.18, .36].forEach((a, i) => part('fing' + i, null, [Math.sin(a) * 8.5, -1, -Math.cos(a) * 8.5], 10, (g) => { g.at(0, 0, 0, 0, -a); const k = i === 4 ? 1.15 : 1; g.mat(m).tube([[0, -3, -1.3, 1.0 * k], [0, .3, -1.35, .92 * k], [0, 2.3, -.85, .90 * k], [0, 2.75, .55, .80 * k], [0, 1.75, 1.75, .74 * k], [0, .95, 2.25, .58 * k]], { seg: 20, sub: 26 }); for (const [y, z] of [[2.62, -.2]]) g.mat({ body: '#c08a34', metal: 1, rough: .3, uvs: 1 }).at(0, y, z, .9).lathe([[.8 * k, -.1], [.95 * k, -.08], [.95 * k, .08], [.8 * k, .1]], { seg: 22, smooth: 6 }).end(); g.mat({ body: '#f6f1e4', rough: .3, uvs: 1 }).at(0, 1.95, 2.25, 1.0).ball(.44 * k, { seg: 14, rows: 8, sy: .3 }).end(); g.end(); }, { limb: 1 }));
+});
 // a dinner plate, thrown for sport
 species('plate', 1, { hp: 1, score: 75, radius: .3 }, (part) => {
   part('body', null, [0, 0, 0], 1, (g) => g.at(0, 0, 0, PI / 2).mat({ body: CREAM, glaze: COBALT, rough: .3, uvs: 3, gold: .3 }).lathe([[0, -.03], [.14, -.03], [.16, -.05], [.18, -.03], [.27, .01], [.30, .03], [.29, .045], [.26, .03], [.17, 0], [0, 0]], { seg: 28, smooth: 20, d: (a, y, p) => { const q = Math.hypot(p[0], p[2]); return Math.max((q - .25) * 40, (.02 - Math.abs(q - .13)) * 40); } }).end(), { vital: 1 });

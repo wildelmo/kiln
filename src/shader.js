@@ -181,7 +181,7 @@ const FRAG = /* glsl */`
     vec3 env=textureLod(uEnv,R,rough*6.5).rgb;
     env = mix(env, vec3(dot(env,vec3(.3,.5,.2)))*vec3(1.1,1.,.9), metal*.85);
     #ifdef FOGGED
-      env = min(env, vec3(2.));
+      env *= min(1., 2./max(max(env.r,env.g),max(env.b,.001))); // clip brightness, keep the hue
     #endif
     spec += env*F*mix(1.,ao,.7)*(.55+.45*sh);
     vec3 c = dif+spec;
@@ -197,7 +197,8 @@ const FRAG = /* glsl */`
     #ifdef POTS
       if (sk>.5&&sk<1.5) c += vec3(.10,.38,1.5)*pow(1.-nv,2.2);                                  // blue shell: a cold rim you can read at a glance
       if (sk>1.5&&sk<2.5) { float b=.5+.5*sin(uTime*9.); c += vec3(1.8,.22,.02)*(pow(1.-nv,2.)*(.5+.8*b)); }   // powder: a nervous red one
-      if (sk>3.5&&sk<4.5) { float cr=1.-smoothstep(.02,.07,t.r); c=mix(c,lava(.50+.40*n2),cr*(.55+.45*n2)); }  // fired black: lit from inside
+      if (sk>3.5&&sk<4.5) { float cr=1.-smoothstep(.03,.10,t.r); c=mix(c,lava(.52+.42*n2),cr*(.65+.35*n2)); c+=vec3(1.9,.50,.07)*pow(1.-nv,2.4); }  // fired black: lit from inside
+      c += gold*vec3(.42,.21,.05)*(1.-step(3.5,sk)); // mends keep a little light of their own, so they still read in shade
       // damage opens glowing cracks across the glaze
       float dm=vI.x;
       if (dm>.01){

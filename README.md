@@ -4,6 +4,14 @@ An arcade VR shooter for Meta Quest 3. Living glazed pots climb out of the harbo
 
 Play: https://wildelmo.github.io/kiln/ (open it in the Quest browser and press **Enter VR**). It also runs on a desktop or phone screen.
 
+## Levels
+
+1. **The harbour**: five creatures and the red giant.
+2. **The drying racks**: a lift carries you up between the shelves.
+3. **The glaze works**: cranes dip pots into blue (armour), red (explodes) or green (fast).
+4. **Inside the kiln**: broken pots leave an ember; shoot it before they re-form.
+5. **The giant's terrace**: the statue wakes and picks you up.
+
 ## Controls
 
 | | Headset | Mouse |
@@ -24,10 +32,11 @@ Geometry, textures, sky and sound effects are generated in code when the page lo
 
 - `src/shader.js` the glazed ceramic, sky and water shaders
 - `src/geo.js` pottery tools: lathe, pulled tube, snapped shard
-- `src/pots.js` the five creatures, and the fracture code that breaks each part into its own shards
+- `src/pots.js` the creatures, and the fracture code that breaks each part into its own shards
 - `src/world.js` the harbour and the island, `src/places.js` the other levels, `src/look.js` light, sky and shadows per level
 - `src/levels.js` waves and rules per level, `src/stage.js` the ground the current level stands on
 - `src/game.js` creature behaviour, waves, scoring
+- `src/bosses.js` the four bosses after the harbour
 - `src/gear.js`, `src/fx.js`, `src/audio.js`, `src/main.js` guns and hands, effects, sound, input and VR
 
 Tuning in the address bar: `?res=1.2` render scale, `?hz=72` refresh rate, `?fov=1` foveation (0 to 1).
