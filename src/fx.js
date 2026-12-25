@@ -1,7 +1,7 @@
 // Molten droplets, glows, smoke, floor splats, bolts, popups and panels.
 import * as THREE from 'three';
 import { U } from './shader.js';
-import { ARENA_R } from './world.js';
+import { STAGE } from './stage.js';
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), UPZ = new THREE.Vector3(0, 0, 1);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -52,10 +52,10 @@ export class FX {
   ring(p, s, life = .3) { this.glow.add({ x: p.x, y: p.y, z: p.z, s0: s * .15, s1: s, life, k: 2, r: 1, gr: .75, b: .4, a: .8 }); }
   star(p, s, life = .1) { this.glow.add({ x: p.x, y: p.y, z: p.z, s0: s, s1: s * .5, life, k: 3, r: 1, gr: .85, b: .55, a: 1 }); }
   puff(p, n, s, dark = 0, sp = .8) { for (let i = 0; i < n; i++) { const c = dark ? rnd(.12, .22) : rnd(.86, .98); this.smoke.add({ x: p.x + rnd(-1, 1) * s * .3, y: p.y + rnd(-1, 1) * s * .3, z: p.z + rnd(-1, 1) * s * .3, vx: rnd(-sp, sp), vy: rnd(0, sp), vz: rnd(-sp, sp), drag: 2.5, g: -.25, s0: s * .35, s1: s * rnd(.8, 1.3), life: rnd(.5, 1.1), k: 1, r: c, gr: c * (dark ? .9 : .95), b: c * (dark ? .85 : .88), a: dark ? .55 : .42 }); } }
-  splash(x, z, s) { V.set(x, -.55, z); this.puffW(V, s); this.audio.splash(V, s); }
+  splash(x, z, s) { V.set(x, STAGE.sea + .05, z); if (STAGE.lava) { const p = V.clone(); this.burst(p, 5 + s * 6, 3 + s, .04 + s * .015, 4); this.flash(p, s * 1.2); this.audio.splash(p, s); return; } this.puffW(V, s); this.audio.splash(V, s); }
   puffW(p, s) { for (let i = 0; i < 7; i++) this.smoke.add({ x: p.x + rnd(-.3, .3) * s, y: p.y, z: p.z + rnd(-.3, .3) * s, vx: rnd(-.8, .8), vy: rnd(1.5, 4) * Math.sqrt(s), vz: rnd(-.8, .8), g: 9, s0: .08 * s, s1: .34 * s, life: rnd(.4, .8), k: 1, r: .85, gr: .97, b: 1, a: .7 }); }
   update(dt) {
-    let j = 0; this.drops = this.drops.filter((d) => { d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); d.t += dt; const inD = d.p.x * d.p.x + d.p.z * d.p.z < ARENA_R * ARENA_R * .95; if (inD && d.p.y < .02) { if (d.r > .018) this.addSplat(d.p.x, d.p.z, d.r * rnd(2, 3.8)); return false; } return d.p.y > -.7 && d.t < 4; });
+    let j = 0; this.drops = this.drops.filter((d) => { d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); d.t += dt; const inD = d.p.x * d.p.x + d.p.z * d.p.z < STAGE.R * STAGE.R * .95; if (inD && d.p.y < .02) { if (d.r > .018) this.addSplat(d.p.x, d.p.z, d.r * rnd(2, 3.8)); return false; } return d.p.y > (STAGE.sea ?? -9) - .1 && d.t < 4; });
     for (const d of this.drops) { const sp = d.v.length(); Q.setFromUnitVectors(UPZ, V.copy(d.v).divideScalar(sp + 1e-5)); S3.set(d.r, d.r, d.r * (1 + Math.min(2.2, sp * .16))); this.dm.setMatrixAt(j++, M4.compose(d.p, Q, S3)); }
     this.dm.count = j; this.dm.visible = j > 0; this.dm.instanceMatrix.needsUpdate = true; this.glow.update(dt); this.smoke.update(dt);
   }

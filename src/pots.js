@@ -145,6 +145,21 @@ species('giant', 2.5, { hp: 90, score: 5000, radius: 1.6, boss: 1 }, (part) => {
     part('foot' + n, 'leg' + n, [0, -.58, 0], 99, (g) => { joint(g, 0, 0, 0, .22); g.mat(m).lathe([[0, -.56], [.42, -.56], [.44, -.48], [.36, -.28], [.30, -.08], [.20, -.02]], { seg: 24, smooth: 20, gold: .7 }); for (let k = -1; k <= 1; k++) g.mat({ ...m, d: -9 }).at(Math.sin(k * .6) * .38, -.47, Math.cos(k * .6) * .38).ball(.11, { seg: 10, rows: 7 }).end(); });
   }
 });
+// a dinner plate, thrown for sport
+species('plate', 1, { hp: 1, score: 75, radius: .3 }, (part) => {
+  part('body', null, [0, 0, 0], 1, (g) => g.at(0, 0, 0, PI / 2).mat({ body: CREAM, glaze: COBALT, rough: .3, uvs: 3, gold: .3 }).lathe([[0, -.03], [.14, -.03], [.16, -.05], [.18, -.03], [.27, .01], [.30, .03], [.29, .045], [.26, .03], [.17, 0], [0, 0]], { seg: 28, smooth: 20, d: (a, y, p) => { const q = Math.hypot(p[0], p[2]); return Math.max((q - .25) * 40, (.02 - Math.abs(q - .13)) * 40); } }).end(), { vital: 1 });
+});
+// a little jug that learned to fly on its own broken pieces
+species('swift', 1.15, { hp: 2, score: 80, radius: .45 }, (part) => {
+  const m = { body: '#e2c9a0', glaze: '#b4561f', rough: .4, uvs: 2.4 };
+  part('body', null, [0, 0, 0], 2, (g) => {
+    g.at(0, 0, 0, PI / 2 - .2).mat(m).lathe([[0, -.34], [.07, -.32], [.17, -.20], [.215, -.04], [.18, .10], [.105, .19], [.09, .24], [.125, .30], [.11, .31], [.07, .22]], { seg: 28, smooth: 28, gold: .5, d: (a, y) => (y + .02) / .12 });
+    g.mat({ hot: 1, uvs: 2 }).at(0, .20, 0).lathe([[.09, 0], [0, .02]], { seg: 14 }).end(); teeth(g, 9, (t) => { const a = t * TAU; return { p: [Math.sin(a) * .105, .29, Math.cos(a) * .105], ry: a, rx: .25 }; }, { len: .12, w: .06, th: .03, seed: 6, body: '#e2c9a0', glaze: '#b4561f' }); g.end();
+    for (const s of [-1, 1]) g.mat({ hot: 1, uvs: 3 }).at(s * .11, .10, .16).ball(.028, { seg: 8, rows: 5 }).end();
+    handle(g, [[0, .15, .10], [0, .30, .02], [0, .30, -.16], [0, .14, -.18]], .028, { ...m, d: 9 }); for (let i = -1; i <= 1; i++) g.mat({ ...m, d: i ? -9 : 9 }).at(i * .04, .02, -.30, -1.9, i * .35).shard(.30, .11, .035, { bend: .1 }).end();
+  }, { vital: 1 });
+  for (const s of [-1, 1]) part(s < 0 ? 'wingL' : 'wingR', 'body', [s * .16, .06, -.02], 1, (g) => { joint(g, 0, 0, 0, .05); for (let i = 0; i < 5; i++) g.mat({ ...m, d: i % 2 ? 9 : -9, gold: .4 }).at(s * .03, i * .012, -.02 - i * .055, 0, s * -(.10 + i * .20), s * -(PI / 2 - .10)).shard(.62 - i * .075, .15, .035, { bend: -.12 }).end(); }, { limb: 1 });
+});
 export const SPECIES = S;
 
 // ---------------------------------------------------------------- fracture
@@ -181,21 +196,21 @@ export class PotShop {
     });
     for (const q of all) { nv += q.geo.attributes.position.count; ni += q.geo.index.count; }
     const m = this.mesh = new THREE.BatchedMesh(max, nv, ni, material); m.frustumCulled = false; m.perObjectFrustumCulled = false; m.sortObjects = false; this.stats = { nv, tris: ni / 3 };
-    for (const q of all) { q.id = m.addGeometry(q.geo); delete q.geo; }
+    for (const q of all) { q.id = m.addGeometry(q.geo); delete q.geo; } this.crumb = S.crab.parts[0].shards[0];
     this.c = new THREE.Vector4(0, 0, 0, 0); m.setColorAt(m.addInstance(0), this.c); m.deleteInstance(0);
   }
   add(id) { const i = this.mesh.addInstance(id); this.mesh.setColorAt(i, this.c.set(0, 0, 0, 0)); return i; }
   drop(i) { this.mesh.deleteInstance(i); }
   mat(i, m) { this.mesh.setMatrixAt(i, m); }
-  tint(i, dmg, flash, heat) { this.mesh.setColorAt(i, this.c.set(dmg, flash, heat, 0)); }
+  tint(i, dmg, flash, heat, skin = 0) { this.mesh.setColorAt(i, this.c.set(dmg, flash, heat, skin)); } // skin: see SKINS in shader.js
 }
 
 export class Rig { // scene-graph for one creature; parts only draw through the shop
-  constructor(shop, name) {
-    const s = this.s = S[name]; this.shop = shop; this.root = new THREE.Object3D(); this.root.scale.setScalar(s.scale); this.by = {}; this.parts = [];
+  constructor(shop, name, k = 1) {
+    const s = this.s = k === 1 ? S[name] : { ...S[name], scale: S[name].scale * k }; this.shop = shop; this.root = new THREE.Object3D(); this.root.scale.setScalar(s.scale); this.by = {}; this.parts = []; this.skin = 0;
     for (const d of s.parts) { const o = new THREE.Object3D(); o.position.set(...d.pos); (d.parent < 0 ? this.root : this.parts[d.parent].o).add(o); const p = { d, o, hp: d.hp, dmg: 0, flash: 0, heat: 0, alive: true, id: shop.add(d.id), rest: o.position.clone(), i: this.parts.length }; this.parts.push(p); this.by[d.name] = p; }
   }
-  sync() { this.root.updateMatrixWorld(true); for (const p of this.parts) if (p.alive) { this.shop.mat(p.id, p.o.matrixWorld); this.shop.tint(p.id, p.dmg, p.flash, p.heat); } }
+  sync() { this.root.updateMatrixWorld(true); for (const p of this.parts) if (p.alive) { this.shop.mat(p.id, p.o.matrixWorld); this.shop.tint(p.id, p.dmg, p.flash, p.heat, this.skin); } }
   subtree(p) { const r = [p]; for (const q of this.parts) if (q.alive && q !== p && q.d.parent >= 0 && r.includes(this.parts[q.d.parent])) r.push(q); return r; }
   remove(p) { if (!p.alive) return; p.alive = false; this.shop.drop(p.id); }
   dispose() { for (const p of this.parts) this.remove(p); }

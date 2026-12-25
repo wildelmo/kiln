@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { U, SUN, skyBakeMat, skyMat, depthMat } from './shader.js';
 import { surfaceTexture, dripTexture, paintTexture, floorTexture } from './textures.js';
 import { buildWorld } from './world.js';
+import { STAGE } from './stage.js';
+import { PLACES } from './places.js';
 
 export function initLook(renderer, { skySize = 1024 } = {}) {
   renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true;
@@ -13,38 +15,42 @@ export function initLook(renderer, { skySize = 1024 } = {}) {
   const S = 2048, rt = new THREE.WebGLRenderTarget(S, S, { depthBuffer: true, stencilBuffer: false });
   rt.depthTexture = new THREE.DepthTexture(S, S, THREE.UnsignedIntType); rt.depthTexture.compareFunction = THREE.LessEqualCompare; rt.depthTexture.magFilter = rt.depthTexture.minFilter = THREE.LinearFilter;
   U.uShadow.value = rt.depthTexture;
-  const E = 13, sc = new THREE.OrthographicCamera(-E, E, E, -E, 1, 70); sc.position.copy(SUN).multiplyScalar(34); sc.position.z -= 2; sc.lookAt(0, 0, -2); sc.updateMatrixWorld();
-  U.uShadowM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(sc.projectionMatrix).multiply(sc.matrixWorldInverse);
+  const E = 13, sc = new THREE.OrthographicCamera(-E, E, E, -E, 1, 70), sun = new THREE.Vector3();
+  const aimSun = (d) => { SUN.set(...d).normalize(); sc.position.copy(SUN).multiplyScalar(34); sc.position.z -= 2; sc.lookAt(0, 0, -2); sc.updateMatrixWorld(); U.uShadowM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(sc.projectionMatrix).multiply(sc.matrixWorldInverse); };
+  aimSun(PLACES[0].sun);
 
-  // sky at display encoding, for the background
-  const skyRT = new THREE.WebGLCubeRenderTarget(skySize, { generateMipmaps: false }), bs = new THREE.Scene(); bs.add(dome);
-  new THREE.CubeCamera(.1, 10, skyRT).update(renderer, bs);
-  const envRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  // seed reflections with sky alone, then again with the harbour in view
-  U.uEncode.value = 0; const ec = new THREE.CubeCamera(.3, 900, envRT); ec.position.set(0, 2.2, 0); ec.updateMatrixWorld();
-  ec.update(renderer, bs); U.uEnv.value = envRT.texture;
+  // one sky per hour of the day, baked to a cube the first time it is needed
+  const bs = new THREE.Scene(); bs.add(dome); const skies = {};
+  const sky = (k) => (skies[k] ||= (() => { const t = new THREE.WebGLCubeRenderTarget(skySize, { generateMipmaps: false }), e = U.uEncode.value; U.uEncode.value = 1; new THREE.CubeCamera(.1, 10, t).update(renderer, bs); U.uEncode.value = e; return t.texture; })());
+  const bg = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), skyMat(sky('day'))); bg.frustumCulled = false; bg.renderOrder = 4; scene.add(bg);
+  const envs = [], cube = () => new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const first = cube(); U.uEncode.value = 0; new THREE.CubeCamera(.3, 900, first).update(renderer, bs); U.uEnv.value = first.texture; U.uEncode.value = 1;
 
-  const world = buildWorld(scene);
+  const world = buildWorld(scene), places = [], shadowScene = new THREE.Scene(); shadowScene.matrixWorldAutoUpdate = false;
   world.static.forEach((m) => { m.renderOrder = 3; }); world.floor.renderOrder = 2;
-  const casters = [...world.static.slice(0, 3)]; // dynamic pots are appended by the game
-  const shadowScene = new THREE.Scene();
   const L = {
-    scene, world, casters,
+    scene, world, dyn: [], casters: [], place: null, sky: bg,
+    // stand in level i: build it if this is the first visit, light it, and photograph it for the reflections
+    load(i) {
+      const P = PLACES[i]; let o = places[i];
+      if (!o) { o = places[i] = P.build({ scene, world, renderer }); if (!o.home) { o.home = new THREE.Group(); } if (i) { scene.add(o.home); if (o.fixed) scene.add(o.fixed); } [o.home, o.fixed].forEach((g) => g?.traverse((m) => { if (m.isMesh && !m.renderOrder) m.renderOrder = 3; })); }
+      places.forEach((q, k) => { q.home.visible = k === i; if (q.fixed) q.fixed.visible = k === i; }); L.place = o; L.i = i;
+      Object.assign(STAGE, { i, R: 8.2, sea: -.6, lava: false, rise: 0, perch: null, vats: null, hound: (s) => [s * 13.6, 0, -9.2], bull: () => [.5, 0, -15.2] }, P.stage);
+      const isle = P.isle; world.isle.visible = !!isle; world.statue.visible = P.statue !== false; if (isle) { world.isle.rotation.y = isle[3] || 0; world.isle.position.set(isle[0], isle[1], isle[2]); L.base = isle[1]; } else L.base = -999; L.settle();
+      U.uDusk.value = P.dusk || 0; aimSun(P.sun); U.uSunC.value.setRGB(...(P.sunC || [3.5, 3.05, 2.45])); U.uAmbLo.value.setRGB(...(P.lo || [.42, .36, .30])); U.uAmbHi.value.setRGB(...(P.hi || [.52, .72, 1.08])); U.uFog.value.set(...(P.fog || [.30, .55, .92, 1]));
+      bg.visible = !!isle; bg.material.uniforms.uSky.value = sky(P.dusk ? 'dusk' : 'day'); L.casters = [...o.casters, ...L.dyn];
+      L.shadows(); if (!envs[i]) { const t = envs[i] = cube(), ec = new THREE.CubeCamera(.3, 900, t), hide = [bg, ...(o.unseen || []), ...L.dyn].filter((m) => m.visible); ec.position.set(0, 2.2, 0); ec.updateMatrixWorld(); U.uEncode.value = 0; hide.forEach((m) => { m.visible = false; }); if (isle) scene.add(dome); else scene.background = new THREE.Color(0, 0, 0); ec.update(renderer, scene); scene.background = null; scene.remove(dome); bs.add(dome); hide.forEach((m) => { m.visible = true; }); U.uEncode.value = 1; }
+      U.uEnv.value = envs[i].texture;
+    },
+    // the platform climbs by lowering everything else
+    settle() { const y = STAGE.rise; if (L.place) { L.place.home.position.y = -y; L.place.home.updateMatrixWorld(true); } world.isle.position.y = L.base - y; world.isle.updateMatrixWorld(true); U.uSeaY.value = L.base - y - .55; L.at = y; },
     shadows() {
-      const keep = casters.map((m) => m.material), par = casters.map((m) => m.parent);
-      const xr = renderer.xr.enabled; renderer.xr.enabled = false; const old = renderer.getRenderTarget();
-      casters.forEach((m) => { m.material = depthMat; }); const kids = shadowScene.children; shadowScene.children = casters.filter((m) => m.visible);
-      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(shadowScene, sc); renderer.setRenderTarget(old); shadowScene.children = kids;
-      casters.forEach((m, i) => { m.material = keep[i]; }); renderer.xr.enabled = xr;
+      const list = L.casters.filter((m) => m.visible && (!m.parent || m.parent.visible)), keep = list.map((m) => m.material), xr = renderer.xr.enabled, old = renderer.getRenderTarget(), kids = shadowScene.children; renderer.xr.enabled = false;
+      list.forEach((m) => { m.material = depthMat; }); shadowScene.children = list; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(shadowScene, sc); renderer.setRenderTarget(old); shadowScene.children = kids;
+      list.forEach((m, i) => { m.material = keep[i]; }); renderer.xr.enabled = xr;
     },
     skip: 1, n: 0, // shadow map refresh interval, raised if the headset falls behind
-    tick(t) { U.uTime.value = t; U.uPulse.value = .5 + .5 * Math.sin(t * 14); if (L.n++ % L.skip === 0) L.shadows(); },
+    tick(t, dt, G) { U.uTime.value = t; U.uPulse.value = .5 + .5 * Math.sin(t * 14); L.place.tick?.(dt, t, G); if (L.at !== STAGE.rise) L.settle(); if (L.n++ % L.skip === 0) L.shadows(); },
   };
-  shadowScene.matrixWorldAutoUpdate = false;
-  L.shadows();
-  const envRT2 = envRT.clone(), ec2 = new THREE.CubeCamera(.3, 900, envRT2); ec2.position.set(0, 2.2, 0); ec2.updateMatrixWorld();
-  world.floor.visible = false; scene.add(dome); ec2.update(renderer, scene); scene.remove(dome); world.floor.visible = true;
-  U.uEnv.value = envRT2.texture; U.uEncode.value = 1; envRT.dispose();
-  const bg = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), skyMat(skyRT.texture)); bg.frustumCulled = false; bg.renderOrder = 4; scene.add(bg); L.sky = bg;
-  return L;
+  L.load(0); return L;
 }

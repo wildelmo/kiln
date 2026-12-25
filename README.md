@@ -12,20 +12,21 @@ Play: https://wildelmo.github.io/kiln/ (open it in the Quest browser and press *
 | Pull a flying shard to your hand, release to throw | Grip, free hand | Hold right mouse or E |
 | Reload | Grip on the gun hand, flick the gun upward, or run dry | R |
 | Switch guns (from wave 4) | A or X | Q |
-| Menu: resume, reset view, restart, floor height, gun hand, sound, exit | B or Y | Esc or P |
+| Menu: resume, reset view, restart, floor height, gun hand, sound, level, skill, exit | B or Y | Esc or P |
 | Swap gun hand | Pull the other trigger on the title screen | |
 
-One rule covers every enemy: **whatever glows is about to attack. Hit it first.**
+One rule covers every enemy: **whatever glows is about to attack. Hit it first.** Solid blue pots stop bullets until a thrown shard or a close blunderbuss blast cracks them. Red pots explode and take their neighbours along. A glob of glaze can be caught with the free hand and thrown back.
 
 ## How it is built
 
 No build step: plain JavaScript modules and three.js (vendored). Run any static file server in this folder.
-Geometry, textures, sky, music and sounds are all generated in code when the page loads; there are no art or audio files.
+Geometry, textures, sky and sound effects are generated in code when the page loads. The music is written in `tools/compose.py` and rendered from CC0 instrument recordings into `music/`.
 
 - `src/shader.js` the glazed ceramic, sky and water shaders
 - `src/geo.js` pottery tools: lathe, pulled tube, snapped shard
 - `src/pots.js` the five creatures, and the fracture code that breaks each part into its own shards
-- `src/world.js` the harbour
+- `src/world.js` the harbour and the island, `src/places.js` the other levels, `src/look.js` light, sky and shadows per level
+- `src/levels.js` waves and rules per level, `src/stage.js` the ground the current level stands on
 - `src/game.js` creature behaviour, waves, scoring
 - `src/gear.js`, `src/fx.js`, `src/audio.js`, `src/main.js` guns and hands, effects, sound, input and VR
 

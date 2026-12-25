@@ -8,7 +8,7 @@ export const ARENA_R = 8.2;
 const TAU = Math.PI * 2;
 const CREAM = '#e9e0cc', COBALT = '#0f2fa6', ROCK = '#8d8271';
 
-function cup(g, x, y, z, r, h, seed, { drip = h * .35, flare = .16, seg = 56, rim = 1, glaze = COBALT, top = '#7f9a4a' } = {}) {
+export function cup(g, x, y, z, r, h, seed, { drip = h * .35, flare = .16, seg = 56, rim = 1, glaze = COBALT, top = '#7f9a4a' } = {}) {
   // a terrace built like a giant thick-walled cup, broken and settled into the hill
   const R = rng(seed), p1 = R() * 6, p2 = R() * 6, k1 = 3 + (R() * 3 | 0), chips = Array.from({ length: 7 }, () => [R() * TAU, .08 + R() * .16, .03 + R() * .10]);
   const wob = (a) => 1 + .045 * Math.sin(a * k1 + p1) + .02 * Math.sin(a * 11 + p2);
@@ -20,16 +20,16 @@ function cup(g, x, y, z, r, h, seed, { drip = h * .35, flare = .16, seg = 56, ri
   g.mat({ body: '#9a9a5c', rough: .95, uvs: .1 }).lathe([[r * .96, h - lip * .55], [r * .5, h - lip * .3], [0, h - lip * .2]], { seg, wob });
   g.end(); return { x, y: y + h - lip * .5, z, r: r * .93, y0: y, h, R: r, flare, wob };
 }
-function house(g, x, y, z, s, ry, dome) {
+export function house(g, x, y, z, s, ry, dome) {
   g.at(x, y, z, 0, ry); g.mat({ body: '#f6f0e2', glaze: COBALT, rough: .7, uvs: .3 });
   const box = (w, h, d, ox = 0, oy = 0, oz = 0, bd) => { const o = { body: bd }; for (const [n, u, v] of [[[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]]]) { const D = [w / 2, h / 2, d / 2]; g.grid(1, 1, (a, b) => [0, 1, 2].map((k) => (n[k] + u[k] * (a * 2 - 1) + v[k] * (b * 2 - 1)) * D[k] + [ox, oy + h / 2, oz][k]), { uv: (a, b) => [a * w * .3, b * h * .3], attr: () => o }); } };
   box(s, s * .9, s); const dark = [.02, .04, .12]; box(s * .22, s * .4, .06, 0, 0, s / 2, dark); box(s * .14, s * .18, .06, s * .3, s * .45, s / 2, dark); box(s * .14, s * .18, .06, -s * .3, s * .45, s / 2, dark); box(.06, s * .18, s * .14, s / 2, s * .45, 0, dark); box(.06, s * .18, s * .14, -s / 2, s * .45, 0, dark);
   if (dome) g.at(0, s * .9, 0).mat({ glaze: '#0c34c0', d: 9, uvs: .3 }).lathe([[s * .42, 0], [s * .42, s * .1], [s * .36, s * .3], [s * .2, s * .43], [.03, s * .48], [.03, s * .65], [0, s * .66]], { seg: 14 }).end();
   g.end();
 }
-function cypress(g, x, y, z, h, s) { g.mat({ body: '#25401f', rough: .95, uvs: .5 }).at(x, y, z).lathe([[.02 * h, 0], [.03 * h, h * .06], [h * .12, h * .14], [h * .125, h * .35], [h * .08, h * .7], [0, h]], { seg: 9, smooth: 7, wob: (a, yy) => 1 + .2 * Math.sin(a * 4 + yy * 3 + s), ao: (a, yy) => lerp(.45, 1, yy / h) }).end(); }
-function bush(g, x, y, z, r, s) { g.mat({ body: s % 2 ? '#3f5f26' : '#56752c', rough: .95, uvs: .8 }).at(x, y, z).ball(r, { seg: 9, rows: 6, sy: .75, wob: (a, yy) => 1 + .22 * Math.sin(a * 3 + s + yy * 4), ao: (a, yy) => lerp(.4, 1, yy / r * .5 + .5) }).end(); }
-function rock(g, x, y, z, r, h, seed) { // faceted crag: every quad keeps its own normal
+export function cypress(g, x, y, z, h, s) { g.mat({ body: '#25401f', rough: .95, uvs: .5 }).at(x, y, z).lathe([[.02 * h, 0], [.03 * h, h * .06], [h * .12, h * .14], [h * .125, h * .35], [h * .08, h * .7], [0, h]], { seg: 9, smooth: 7, wob: (a, yy) => 1 + .2 * Math.sin(a * 4 + yy * 3 + s), ao: (a, yy) => lerp(.45, 1, yy / h) }).end(); }
+export function bush(g, x, y, z, r, s) { g.mat({ body: s % 2 ? '#3f5f26' : '#56752c', rough: .95, uvs: .8 }).at(x, y, z).ball(r, { seg: 9, rows: 6, sy: .75, wob: (a, yy) => 1 + .22 * Math.sin(a * 3 + s + yy * 4), ao: (a, yy) => lerp(.4, 1, yy / r * .5 + .5) }).end(); }
+export function rock(g, x, y, z, r, h, seed) { // faceted crag: every quad keeps its own normal
   const R = rng(seed), P = [], S = 9, V = 7, lean = [(R() - .5) * .5, (R() - .5) * .5];
   for (let j = 0; j <= V; j++) { const t = j / V, tw = R() * .25; for (let i = 0; i < S; i++) { const a = (i + tw + (R() - .5) * .5) / S * TAU, rr = r * (1.05 - Math.pow(t, 1.5)) * (.72 + R() * .55); P.push([Math.cos(a) * rr + lean[0] * h * t, h * (t * 1.15 - .15 + (R() - .5) * .10 * (j < V ? 1 : 0)), Math.sin(a) * rr + lean[1] * h * t]); } }
   g.mat({ body: ROCK, rough: .9, uvs: .3 }).at(x, y, z);
@@ -41,13 +41,13 @@ export function plate(g, r, h, seg, { drip = .5, body = CREAM, uvs = .5, top = t
   g.lathe([[r * .55, -h * 1.5], [r * .62, -h], [r * .82, -h * .72], [r * .97, -h * .25], [r * 1.015, -h * .02], [r * 1.015, h * .10], [r * .995, h * .16], [r * .97, h * .13], [r * .955, 0]], { seg, smooth: 20, d: (a, y) => (y + h * .28) / drip, gold: (a) => (Math.sin(a * 2.3 + 1) > .8 ? .6 : 0), ao: (a, y) => lerp(.5, 1, ss(-h, 0, y)) });
   if (top) g.lathe([[r * .955, 0], [r * .8, -h * .03], [r * .4, -h * .05], [0, -h * .05]], { seg, smooth: 8, d: (a, y, p, v) => { const q = 1 - v; return Math.max((q - .93) * 40, (.03 - Math.abs(q - .72)) * 40) - .9; }, gold: .5 });
 }
-function rope(g, a, b, sag, r = .07) { const pts = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), lerp(a[2], b[2], t), r]); } g.mat({ body: '#a77f4c', rough: .9, uvs: 6 }).tube(pts, { seg: 7, sub: 26 }); }
-function bottle(g, s) { // the great kiln
+export function rope(g, a, b, sag, r = .07) { const pts = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), lerp(a[2], b[2], t), r]); } g.mat({ body: '#a77f4c', rough: .9, uvs: 6 }).tube(pts, { seg: 7, sub: 26 }); }
+export function bottle(g, s) { // the great kiln
   const seams = (a, y) => (Math.abs(Math.sin(y * 9.0 / s * .5)) < .06 ? .8 : 0);
   g.mat({ body: '#16309a', glaze: '#0d2796', rough: .2, d: 9, uvs: .22 }).lathe([[.92, -.1], [1, .1], [1.06, .5], [1.02, 1.0], [.86, 1.42], [.56, 1.78], [.36, 2.05], [.30, 2.35], [.31, 2.62], [.40, 2.74], [.43, 2.82], [.38, 2.88], [.31, 2.84], [.26, 2.6]].map((q) => [q[0] * s, q[1] * s]), { seg: 60, smooth: 44, gold: .45, cav: { a: -.35, y: .34 * s, wa: .34, hy: .36 * s, depth: .32 }, hot: (a, y) => ss(2.80 * s, 2.9 * s, y) });
   g.mat({ hot: 1, uvs: .3 }).at(0, 2.72 * s, 0).lathe([[.32 * s, 0], [0, .02 * s]], { seg: 24 }).end();
 }
-function giant(g) { // broken marble-white bisque figure, seated; right arm lost and mended with gold
+export function giant(g) { // broken marble-white bisque figure, seated; right arm lost and mended with gold
   g.mat({ body: '#efe9dc', glaze: COBALT, rough: .5, uvs: .35, gold: .28 });
   const T = (pts, o = {}) => g.tube(pts, { seg: 18, sub: 18, ...o });
   T([[0, 2, 0, 3.0], [0, 5, .1, 3.0], [0, 9, .9, 3.5], [0, 12, 1.5, 3.7], [0, 14, 1.7, 2.6]], { seg: 26, flat: .74 });
@@ -61,9 +61,10 @@ function giant(g) { // broken marble-white bisque figure, seated; right arm lost
 }
 
 export function buildWorld(scene) {
-  const out = { static: [], group: new THREE.Group() }; scene.add(out.group);
+  // two layers: `home` is the harbour platform and what floats near it, `isle` is the island seen from every level
+  const out = { static: [], home: new THREE.Group(), isle: new THREE.Group() }; let into = out.home; scene.add(out.home, out.isle);
   const near = ceramic({ FOGGED: 1, SHADOWED: 1, WATERBOUNCE: 1 }), far = ceramic({ FOGGED: 1, WATERBOUNCE: 1, DRIPX: '.26' });
-  const add = (g, m) => { const o = new THREE.Mesh(g.build(), m); o.matrixAutoUpdate = false; out.group.add(o); out.static.push(o); return o; };
+  const add = (g, m) => { const o = new THREE.Mesh(g.build(), m); o.matrixAutoUpdate = false; into.add(o); out.static.push(o); return o; };
   const R = rng(4242);
 
   // ---- arena plate
@@ -95,7 +96,7 @@ export function buildWorld(scene) {
   add(g, near).userData.noShadow = 1;
 
   // ---- the mountain
-  g = new Geo(); const T = []; const C = (...a) => { const t = cup(g, ...a); T.push(t); return t; };
+  into = out.isle; g = new Geo(); const T = []; const C = (...a) => { const t = cup(g, ...a); T.push(t); return t; };
   C(34, -4, -128, 58, 20, 1, { drip: 5 }); C(40, 14, -134, 45, 17, 2, { drip: 4.4 }); C(44, 29, -138, 32, 15, 3, { drip: 4 }); C(42, 42, -140, 19, 9, 4, { drip: 5 });
   C(-14, -4, -104, 21, 16, 5, { drip: 6 }); C(2, -4, -88, 13, 10, 6, { drip: 4.5 }); C(72, -4, -96, 24, 22, 7, { drip: 8 }); C(92, 6, -118, 25, 30, 8, { drip: 9 }); C(56, -4, -78, 13, 11, 9, { drip: 4 }); C(26, -4, -76, 10, 6, 21, { drip: 3 });
   // walls of the harbour mouth
@@ -103,7 +104,7 @@ export function buildWorld(scene) {
   C(70, -5, -30, 18, 18, 14, { drip: 7 }); C(96, -5, -58, 26, 27, 15, { drip: 9 }); C(-62, -5, 26, 22, 20, 16, { drip: 8 }); C(58, -5, 38, 22, 24, 17, { drip: 9 }); C(0, -5, 88, 40, 18, 18, { drip: 7 }); C(-44, -5, 74, 20, 30, 19, { drip: 9 });
   add(g, far);
   g = new Geo(); g.at(42, 49, -140); bottle(g, 12.5); g.end();
-  g.at(93, 35, -116, 0, -.72, 0, 1.55); giant(g); g.end();
+  { const m = new Geo(); m.at(93, 35, -116, 0, -.72, 0, 1.55); giant(m); out.statue = add(m, far); }
   // lava steps down the terraces, clinging to each cup's outer wall
   const pour = (t, a, w) => g.mat({ hot: 1, uvs: .16 }).at(t.x, t.y0, t.z).grid(10, 22, (u, v) => {
     const y = -1 + v * (t.h + 1.6), over = ss(t.h - .4, t.h + .9, y), rr = lerp(t.R * lerp(1 - t.flare * .9, 1.03, Math.sqrt(Math.max(0, Math.min(1, y / t.h)))), t.R * .90, over) * t.wob(a) + .9 * (1 - Math.pow(Math.abs(u * 2 - 1), 2)), b = a + (u - .5) * w / t.R * (1 + .25 * Math.sin(v * 8 + t.R)); return [Math.sin(b) * rr, y, Math.cos(b) * rr];
@@ -122,12 +123,12 @@ export function buildWorld(scene) {
 
   // ---- water
   const wm = waterMat(); wm.uniforms.uNorm.value = waterNormals();
-  const wg = new THREE.PlaneGeometry(900, 900, 1, 1); wg.rotateX(-Math.PI / 2); const w = new THREE.Mesh(wg, wm); w.position.y = -.62; w.renderOrder = 5; scene.add(w); out.water = w;
+  const wg = new THREE.PlaneGeometry(900, 900, 1, 1); wg.rotateX(-Math.PI / 2); const w = new THREE.Mesh(wg, wm); w.position.y = -.62; w.renderOrder = 5; out.isle.add(w); out.water = w;
   // foam collars where pottery meets sea
   const fg = new THREE.BufferGeometry(), fp = [], fu = [], fi = []; const ring = (x, z, r0, r1) => { const b = fp.length / 3; for (let i = 0; i <= 40; i++) { const a = i / 40 * TAU; for (const [r, v] of [[r0, 0], [r1, 1]]) { fp.push(x + Math.cos(a) * r, -.6, z + Math.sin(a) * r); fu.push(a * r0, v); } if (i < 40) { const k = b + i * 2; fi.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } } };
   ring(0, 0, ARENA_R * .80, ARENA_R * .80 + 2.4); for (const [x, z, r] of out.steps) ring(x, z, r * .82, r * .82 + 1.4); ring(-15.5, -39, 5.2, 8.6); for (const [x, z] of [[-7.4, -6.6], [8, -5.4], [-9.6, 1.2], [9.7, 2.2]]) ring(x, z, .55, 1.3); ring(14.9, -26.9, 1.2, 2.6); ring(25.4, -23, 1.4, 2.8);
   fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2)); fg.setIndex(fi);
   const fm = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'precision highp float;varying vec2 u;varying vec3 w;uniform sampler2D uTex;uniform float uTime;void main(){float n=texture2D(uTex,w.xz*.22+vec2(uTime*.01,-uTime*.013)).b, c=texture2D(uTex,w.xz*.35-uTime*.012).a;float pulse=.5+.22*sin(uTime*.9+n*7.);float f=smoothstep(pulse,.0,u.y+(n-.5)*1.1)+c*.5*(1.-u.y);gl_FragColor=vec4(vec3(.93,.99,1.),clamp(f*.75,0.,.8)*(1.-u.y)*smoothstep(0.,.03,u.y));}' });
-  const foam = new THREE.Mesh(fg, fm); foam.renderOrder = 6; scene.add(foam); out.foam = foam;
+  const foam = new THREE.Mesh(fg, fm); foam.renderOrder = 6; out.home.add(foam); out.foam = foam;
   return out;
 }

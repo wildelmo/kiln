@@ -1,0 +1,3 @@
+The music in this folder was composed for KILN and rendered by tools/compose.py.
+Its instrument recordings come from the Versilian Community Sample Library (VCSL),
+https://github.com/sgossner/vcsl, released under Creative Commons Zero (CC0 1.0).

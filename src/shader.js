@@ -16,6 +16,12 @@ export const U = {
   uShadowM: { value: new THREE.Matrix4() },
   uEncode: { value: 1 },     // 0 while baking the HDR reflection cube
   uPulse: { value: 0 },
+  uSunC: { value: new THREE.Color(3.5, 3.05, 2.45) },   // light of the place: sun, light from below, light from above
+  uAmbLo: { value: new THREE.Color(.42, .36, .30) },
+  uAmbHi: { value: new THREE.Color(.52, .72, 1.08) },
+  uFog: { value: new THREE.Vector4(.30, .55, .92, 1) }, // haze colour, strength
+  uSeaY: { value: -.55 },                                // where drowned things turn green
+  uDusk: { value: 0 },
 };
 
 const COMMON = /* glsl */`
@@ -37,6 +43,9 @@ const VERT = /* glsl */`
   void main(){
     vUv=uv; vA=aA; vB=aB; vC=aC; vI=vec4(0.);
     mat4 m = modelMatrix;
+    #ifdef USE_INSTANCING
+      m = m * instanceMatrix;
+    #endif
     #ifdef USE_BATCHING
       float id = getIndirectIndex(gl_DrawID);
       m = m * getBatchingMatrix(id);
@@ -61,7 +70,7 @@ const FRAG = /* glsl */`
   #else
   #define RELIEF .006
   #endif
-  uniform float uTime,uEncode,uPulse; uniform vec3 uSun; uniform sampler2D uTex,uDrip,uPaint; uniform samplerCube uEnv;
+  uniform float uTime,uEncode,uPulse,uSeaY; uniform vec3 uSun,uSunC,uAmbLo,uAmbHi; uniform vec4 uFog; uniform sampler2D uTex,uDrip,uPaint; uniform samplerCube uEnv;
   uniform sampler2DShadow uShadow;
   #ifdef FLOOR
   uniform sampler2D uFloorTex;
@@ -74,6 +83,18 @@ const FRAG = /* glsl */`
     float metal = clamp(vA.w*2.-1.,0.,1.), paint = clamp(1.-vA.w*2.,0.,1.);
     vec3 body = vA.rgb, glz = vB.rgb;
     float ao = vC.w;
+    #ifdef POTS
+      // SKINS, from vI.w: 1 solid blue glaze (bulletproof), 2 powder red, 3 raw white clay, 4 fired black, 5 quick green
+      float sk = floor(vI.w+.5);
+      if (sk>.5) {
+        float hotp = step(.02,vC.z);
+        if (sk<1.5) { body=glz=mix(vec3(.004,.030,.34),body,hotp); }
+        else if (sk<2.5) { body=mix(vec3(.62,.035,.015),body,hotp); glz=vec3(.40,.012,.006); }
+        else if (sk<3.5) { body=glz=vec3(.80,.74,.63); }
+        else if (sk<4.5) { body=vec3(.055,.042,.038); glz=vec3(.030,.018,.016); }
+        else { body=mix(vec3(.10,.42,.24),body,hotp*.5); glz=vec3(.01,.22,.12); }
+      }
+    #endif
 
     // ---- glaze: a thick coat whose lower edge runs in drips
     float dr = texture2D(uDrip, vec2(vUv.x*DRIPX,.5)).r;
@@ -95,10 +116,16 @@ const FRAG = /* glsl */`
     float fine = smoothstep(.0,.045,t.g);
     float grime = smoothstep(.62,.30,t.b);
     float chip = smoothstep(.74,.765,t.b)*(1.-metal)*step(vB.w,.8);
+    #ifdef POTS
+      if (sk>.5&&sk<1.5) { chip=0.; grime=0.; }
+    #endif
     vec3 col = mix(body*mix(vec3(1.),vec3(.80,.68,.52),grime*.8), glz*(1.-.45*pool)*mix(.75,1.3,t.b), glaze);
     col *= mix(mix(.60,.70,glaze),1.,fine);
     col = mix(col, body*vec3(.80,.62,.46), chip*.8);
     float rough = mix(vB.w, .10, glaze);
+    #ifdef POTS
+      if (sk>.5&&sk<1.5) { rough=.06; chip=0.; } else if (sk>2.5&&sk<3.5) rough=.85;
+    #endif
     rough = mix(rough,.75,chip);
     h -= chip*.5;
     #ifndef FLOOR
@@ -137,10 +164,10 @@ const FRAG = /* glsl */`
         sh=(texture(uShadow,vec3(s.xy+vec2(-o,-o),s.z))+texture(uShadow,vec3(s.xy+vec2(o,-o),s.z))+texture(uShadow,vec3(s.xy+vec2(-o,o),s.z))+texture(uShadow,vec3(s.xy+vec2(o,o),s.z)))*.25;
       }
     #endif
-    vec3 sunC = vec3(3.5,3.05,2.45);
-    vec3 amb = mix(vec3(.42,.36,.30), vec3(.52,.72,1.08), N.y*.5+.5);
+    vec3 sunC = uSunC;
+    vec3 amb = mix(uAmbLo, uAmbHi, N.y*.5+.5);
     #ifdef WATERBOUNCE
-      amb += vec3(.04,.30,.32)*smoothstep(9.,0.,vW.y)*clamp(.6-N.y,0.,1.);
+      amb += vec3(.04,.30,.32)*smoothstep(9.,0.,vW.y-uSeaY-.55)*clamp(.6-N.y,0.,1.);
     #endif
     vec3 dif = col*(1.-metal)*(sunC*nl*sh*.40 + amb*ao*.40);
     vec3 H = normalize(V+uSun);
@@ -168,6 +195,9 @@ const FRAG = /* glsl */`
       c = mix(c, lava(k), smoothstep(.0,.35,hot));
     }
     #ifdef POTS
+      if (sk>.5&&sk<1.5) c += vec3(.10,.38,1.5)*pow(1.-nv,2.2);                                  // blue shell: a cold rim you can read at a glance
+      if (sk>1.5&&sk<2.5) { float b=.5+.5*sin(uTime*9.); c += vec3(1.8,.22,.02)*(pow(1.-nv,2.)*(.5+.8*b)); }   // powder: a nervous red one
+      if (sk>3.5&&sk<4.5) { float cr=1.-smoothstep(.02,.07,t.r); c=mix(c,lava(.50+.40*n2),cr*(.55+.45*n2)); }  // fired black: lit from inside
       // damage opens glowing cracks across the glaze
       float dm=vI.x;
       if (dm>.01){
@@ -184,12 +214,12 @@ const FRAG = /* glsl */`
     #ifdef FOGGED
       float dist=length(vW-cameraPosition);
       float fg = 1.-exp(-max(dist-30.,0.)*.0026);
-      c = mix(c, vec3(.30,.55,.92), fg*.55);
+      c = mix(c, uFog.rgb, clamp(fg*.55*uFog.a,0.,1.));
       // drowned pottery takes the colour of the water
-      float dep = smoothstep(-.55,-3.0,vW.y);
-      if (vW.y<-.55){ float ca=texture2D(uTex,vW.xz*.16+uTime*.012).a; c = mix(c*vec3(.45,.95,.95)+vec3(.05,.35,.33)*ca*(1.-dep), vec3(.012,.27,.33), dep*.88); }
+      float dep = smoothstep(uSeaY,uSeaY-2.45,vW.y);
+      if (vW.y<uSeaY){ float ca=texture2D(uTex,vW.xz*.16+uTime*.012).a; c = mix(c*vec3(.45,.95,.95)+vec3(.05,.35,.33)*ca*(1.-dep), vec3(.012,.27,.33), dep*.88); }
     #endif
-    if (uEncode>.5) c = toSRGB(tonemap(c));
+    if (uEncode>.5) c = toSRGB(tonemap(c)); else c = clamp(c,0.,60.); // one bad texel would smear through every reflection
     gl_FragColor = vec4(c,1.);
   }`;
 
@@ -201,6 +231,9 @@ export const depthMat = new THREE.ShaderMaterial({
   vertexShader: /* glsl */`
   #include <batching_pars_vertex>
   void main(){ mat4 m=modelMatrix;
+    #ifdef USE_INSTANCING
+      m = m*instanceMatrix;
+    #endif
     #ifdef USE_BATCHING
       m = m*getBatchingMatrix(getIndirectIndex(gl_DrawID));
     #endif
@@ -215,11 +248,13 @@ const SKY = /* glsl */`
     return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
                mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
   float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<7;i++){ s+=a*vn(p); p=p*2.03+vec3(17.1,3.7,9.2); a*=.5; } return s; }
-  vec3 skyCol(vec3 d, vec3 sun){
+  vec3 skyCol(vec3 d, vec3 sun, float dusk){
     float y=max(d.y,0.);
     vec3 c=mix(vec3(.34,.66,1.05),vec3(.055,.27,.88),pow(smoothstep(0.,.55,y),.62));
     c=mix(c,vec3(.02,.11,.55),smoothstep(.4,1.,y));
-    float sd=max(dot(d,sun),0.);
+    float sd=max(dot(d,sun),0.), az=.5+.5*dot(normalize(d.xz+1e-4),normalize(sun.xz));
+    vec3 e=mix(vec3(1.35,.52,.20),vec3(.62,.24,.40),smoothstep(0.,.22,y)); e=mix(mix(vec3(.50,.30,.52),vec3(.34,.22,.48),smoothstep(0.,.2,y)),e,az); e=mix(e,vec3(.05,.07,.26),smoothstep(.10,.75,y));
+    c=mix(c,e,dusk);
     c+=vec3(1.,.82,.55)*(.5*pow(sd,60.)+.10*pow(sd,8.));
     // cumulus: billowed noise on a curved shell, lit by sampling toward the sun
     vec3 p=d/(d.y*.9+.17)*1.05; p.y=.6;
@@ -231,20 +266,21 @@ const SKY = /* glsl */`
     float den2=fbm(q*1.15+vec3(3.,0.,1.))*.78+(1.-abs(fbm(q*2.6+9.)*2.-1.))*.26;
     float lit=clamp(.62+(den-den2)*4.6,0.,1.);
     vec3 cc=mix(vec3(.60,.72,.92),vec3(1.75,1.66,1.52),lit);
+    cc=mix(cc,mix(vec3(.34,.20,.40),mix(vec3(.95,.42,.36),vec3(2.1,.95,.38),az),lit),dusk);
     cc+=vec3(1.,.8,.5)*pow(sd,10.)*.5;
     cov*=1.-.55*smoothstep(.45,.85,d.y); c=mix(c,cc,cov*.96);
     // wisps
     float w=smoothstep(.5,.78,fbm(vec3(p.x*1.1,p.z*4.2,2.)))*smoothstep(.12,.4,d.y)*.35;
     c=mix(c,vec3(1.25,1.3,1.4),w*(1.-cov));
-    if(d.y<0.) c=mix(vec3(.30,.66,.80),vec3(.02,.24,.32),smoothstep(0.,-.35,d.y));
+    if(d.y<0.) c=mix(mix(vec3(.30,.66,.80),vec3(.9,.42,.30),dusk),mix(vec3(.02,.24,.32),vec3(.03,.10,.22),dusk),smoothstep(0.,-.35,d.y));
     return c;
   }`;
 export function skyBakeMat() {
   return new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uSun: U.uSun, uEncode: U.uEncode },
+    side: THREE.BackSide, depthWrite: false, uniforms: { uSun: U.uSun, uEncode: U.uEncode, uDusk: U.uDusk },
     vertexShader: `varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); }`,
-    fragmentShader: `precision highp float; varying vec3 d; uniform vec3 uSun; uniform float uEncode; ${COMMON} ${SKY}
-      void main(){ vec3 v=normalize(d); vec3 c=skyCol(v,uSun);
+    fragmentShader: `precision highp float; varying vec3 d; uniform vec3 uSun; uniform float uEncode,uDusk; ${COMMON} ${SKY}
+      void main(){ vec3 v=normalize(d); vec3 c=skyCol(v,uSun,uDusk);
         if(uEncode>.5){ c=toSRGB(tonemap(c)); c+=(h31(v*917.)-.5)/255.; }
         gl_FragColor=vec4(c,1.); }`,
   });
@@ -262,12 +298,12 @@ export function skyMat(tex) {
 // ---------------------------------------------------------------- water
 export function waterMat() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uNorm: { value: null } }, transparent: true, depthWrite: false,
+    uniforms: { ...U, uNorm: { value: null }, uOff: { value: new THREE.Vector2() } }, transparent: true, depthWrite: false,
     vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: /* glsl */`precision highp float; varying vec3 vW; uniform sampler2D uTex,uNorm; uniform samplerCube uEnv; uniform vec3 uSun; uniform float uTime,uEncode;
+    fragmentShader: /* glsl */`precision highp float; varying vec3 vW; uniform sampler2D uTex,uNorm; uniform samplerCube uEnv; uniform vec3 uSun; uniform vec4 uFog; uniform float uTime,uEncode,uDusk; uniform vec2 uOff;
       ${COMMON}
       void main(){
-        vec2 p=vW.xz; vec3 E=cameraPosition-vW; float dist=length(E); vec3 V=E/dist;
+        vec2 p=vW.xz-uOff; vec3 E=cameraPosition-vW; float dist=length(E); vec3 V=E/dist;
         vec2 a=texture2D(uNorm,p*.085+uTime*vec2(.013,.009)).xy*2.-1.;
         vec2 b=texture2D(uNorm,p*.23+uTime*vec2(-.021,.016)).xy*2.-1.;
         vec2 n2=(a*.7+b*.55)*mix(.55,.20,smoothstep(10.,140.,dist));
@@ -278,7 +314,7 @@ export function waterMat() {
         float shal=clamp(1.15-dist/85.+(patchy-.5)*1.3,0.,1.);
         vec3 deep=vec3(.004,.115,.27), mid=vec3(.0,.34,.44), sh=vec3(.03,.62,.60);
         vec3 c=mix(deep,mid,smoothstep(0.,.5,shal)); c=mix(c,sh,smoothstep(.55,1.,shal));
-        c+=vec3(.0,.10,.09)*(a.x+b.y);
+        c=mix(c,c*vec3(.9,.42,.62)+vec3(.03,.0,.03),uDusk); c+=vec3(.0,.10,.09)*(a.x+b.y);
         float ca=texture2D(uTex,p*.13+n2*.10+uTime*vec2(.010,.006)).a*texture2D(uTex,p*.17-n2*.1-uTime*vec2(.008,.011)).a;
         c+=vec3(.55,1.1,.95)*ca*1.5*smoothstep(38.,3.,dist);
         vec3 R=reflect(-V,N); R.y=abs(R.y);
@@ -286,7 +322,7 @@ export function waterMat() {
         c=mix(c,env,fr*.85);
         vec3 H=normalize(V+uSun); float s=pow(max(dot(N,H),0.),420.);
         c+=vec3(1.,.9,.7)*min(s*9.,7.);
-        float fg=1.-exp(-max(dist-30.,0.)*.0042); c=mix(c,vec3(.22,.50,.80),fg*.6);
+        float fg=1.-exp(-max(dist-30.,0.)*.0042); c=mix(c,uFog.rgb*vec3(.73,.91,.87),clamp(fg*.6*uFog.a,0.,1.));
         float al=mix(.52,1.,smoothstep(4.,30.,dist)); al=max(al,fr);
         if(uEncode>.5) c=toSRGB(tonemap(c));
         gl_FragColor=vec4(c,al);
