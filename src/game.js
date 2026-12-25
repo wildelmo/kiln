@@ -26,7 +26,9 @@ class Debris {
       if (d === held) { d.t = 0; g.shop.mat(d.id, M.compose(d.p, d.q, C.setScalar(Math.min(d.s, .16 / (d.r / d.s))))); g.shop.tint(d.id, 0, 0, .22); return true; }
       d.t += dt; if (d.t > d.life) { this.kill(d); return false; }
       if (!d.rest) {
-        d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); const w = d.w.length(); if (w > .01) d.q.premultiply(Q.setFromAxisAngle(B.copy(d.w).divideScalar(w), w * dt));
+        if (d.thrown && d.tgt && !d.tgt.dead && d.t < 1.5) { const b = d.tgt.r.parts[0], sp = d.v.length(); A.copy(b.d.c).applyMatrix4(b.o.matrixWorld).sub(d.p).normalize(); d.v.normalize().lerp(A, Math.min(1, dt * 14)).normalize().multiplyScalar(sp); } // a good throw curves home
+        else d.v.y -= 9.8 * dt;
+        d.p.addScaledVector(d.v, dt); const w = d.w.length(); if (w > .01) d.q.premultiply(Q.setFromAxisAngle(B.copy(d.w).divideScalar(w), w * dt));
         const inD = d.p.x * d.p.x + d.p.z * d.p.z < ARENA_R * ARENA_R, h = d.r * .35;
         if (inD && d.p.y < h && d.v.y < 0) { d.p.y = h; if (d.v.y < -1.6) g.audio.tick(d.p, d.r); if (d.v.y < -3.5 && d.r > .3 && d.n === 0) g.fx.puff(d.p, 2, d.r); d.n++; d.v.y *= -.34; d.v.x *= .66; d.v.z *= .66; d.w.multiplyScalar(.55); if (Math.abs(d.v.y) < .5 && d.v.lengthSq() < .5) d.rest = true; }
         if (!inD && d.p.y < -.6) { if (d.r > .10) g.fx.splash(d.p.x, d.p.z, clamp(d.r * 2, .3, 1.6)); this.kill(d); return false; }
@@ -195,7 +197,7 @@ export class Game {
     if (gun === 0) this.bolts.push({ p: o.clone(), d: this.assist(o, d), sp: 52, dmg: 2, t: 0, r: .02, pad: .035, shot });
     else for (let i = 0; i < 10; i++) { const e = d.clone(); e.x += (Math.random() - .5) * .15; e.y += (Math.random() - .5) * .13; e.z += (Math.random() - .5) * .15; this.bolts.push({ p: o.clone(), d: e.normalize(), sp: rnd(40, 50), dmg: 1.35, t: 0, r: .015, pad: .05, shot, life: .42 }); }
   }
-  throwShard(d, v) { d.thrown = true; d.v.copy(v); d.w.set(rnd(-14, 14), rnd(-14, 14), 0); d.life = 2.5; d.t = 0; d.rest = false; this.audio.toss(d.p); }
+  throwShard(d, v) { d.thrown = true; d.v.copy(v); d.w.set(rnd(-14, 14), rnd(-14, 14), 0); d.life = 2.5; d.t = 0; d.rest = false; this.audio.toss(d.p); A.copy(v).normalize(); let best = .6; d.tgt = null; for (const c of this.cs) { B.copy(c.r.parts[0].d.c).applyMatrix4(c.r.parts[0].o.matrixWorld).sub(d.p); const a = B.angleTo(A); if (!c.dead && a < best) { best = a; d.tgt = c; } } }
   gob(from, dur, dmg, side = 0) { const h = this.player.head, to = A.set(h.x + side * .35, h.y - .12, h.z), v = to.clone().sub(from).divideScalar(dur); v.y += .5 * 5.2 * dur; this.gobs.push({ p: from.clone(), v, t: 0, dur, r: .13 * (dmg > 1 ? 1.5 : 1.15), dmg: 1 }); this.fx.flash(from, .9); }
   wave3(at) { this.rings.push({ p: at.clone(), r: .5, hit: false }); }
 
@@ -206,7 +208,7 @@ export class Game {
       while (this.q.length && (this.q[0][1] <= this.wt || (this.wt > 1 && this.alive() === 0 && (this.quiet = (this.quiet || 0) + dt) > .9)) && this.alive() < 7) { this.quiet = 0; const s = this.q.shift(); this.spawn(s[0], { a: s[2] }); if (s[1] > this.wt) { const sh = s[1] - this.wt; for (const x of this.q) x[1] -= sh; } }
       if (!this.q.length && !this.alive() && this.wt > 0) { if (this.wave < WAVES.length - 1) { if (this.gap === undefined) this.gap = 1.6; else if ((this.gap -= dt0) <= 0) { this.gap = undefined; this.player.hp = Math.min(5, this.player.hp + 1); this.begin(this.wave + 1); } } else if ((this.gap = (this.gap ?? 2.6) - dt0) <= 0) { this.gap = undefined; this.end(true); } }
     } else if (this.state === 'title' && this.target.dead) { this.start(); }
-    else if (this.state === 'won' || this.state === 'lost') { this.endT += dt0; if (this.endT > 3.2 && !this.alive()) this.titleAgain(); if (this.target?.dead && this.again) { this.again = false; this.start(); } }
+    else if (this.state === 'won' || this.state === 'lost') { this.endT += dt0; if (!this.again && this.endT > 3.2 && !this.alive()) this.titleAgain(); if (this.again && this.target.dead) { this.again = false; this.start(); } }
     for (const c of this.cs) if (!c.dead) c.update(dt); this.cs = this.cs.filter((c) => !c.dead);
     // bolts
     this.bolts = this.bolts.filter((b) => {
