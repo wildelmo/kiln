@@ -68,7 +68,7 @@ class Creature {
   interrupt() { this.wind = 0; this.stun = this.kind === 'giant' ? 2.4 : 1.1; this.go('stun'); this.g.parry(this); }
 
   update(dt) {
-    const g = this.g, h = g.player.head; this.pace = this.s.boss ? Math.sqrt(g.pace) * (this.kind !== 'grip' && g.bossHp() < .3 ? 1.2 : 1) : g.pace * (this.quick ? 1.3 : 1); dt *= this.pace; this.t += dt; this.tt += dt; this.sp = 0; this.mx = this.p.x; this.mz = this.p.z;
+    const g = this.g, h = g.player.head; this.pace = this.s.boss ? Math.pow(g.pace, .8) * 1.1 * (this.kind !== 'grip' && g.bossHp() < .3 ? 1.25 : 1) : g.pace * (this.quick ? 1.3 : 1); dt *= this.pace; this.t += dt; this.tt += dt; this.sp = 0; this.mx = this.p.x; this.mz = this.p.z;
     if (this.wind) this.wind = Math.min(1, this.wind + dt / this.windDur);
     if (this.st === 'hang' || this.st === 'vault') this.dipped(dt, g, h); else this[this.brain](dt, g, h); if (this.dead) return; this.rage(dt, g); this.vs = (this.vs || 0) + (this.sp - (this.vs || 0)) * Math.min(1, dt * 10); this.sp = this.vs; this.gait += this.sp * dt; this.anim(dt);
     for (const q of this.r.parts) { if (q.flash > 0) q.flash = Math.max(0, q.flash - dt * 9); q.heat = this.heatOf(q); }
@@ -78,8 +78,8 @@ class Creature {
   rage(dt, g) {
     if (!this.s.boss || this.kind === 'grip' || g.state !== 'play' || /enter|wake|fall|rise|ash|scoop|fallen|stun|under|plunge|hang|vault/.test(this.st)) return; this.bt = (this.bt ?? 4) - dt; if (this.bt > 0) return;
     const f = 1 - Math.max(0, g.bossHp()); if (f > .5 && !this.helped && g.alive() < 4) { this.helped = 1; const k = ['doll', 'urn', 'doll', 'lob', 'urn'][STAGE.i] || 'doll'; g.spawn(k, { a: Math.random() < .5 ? .7 : -.7 }); g.ui.banner('HELP ARRIVES', { doll: 'Break them all the way down', urn: 'Keep an eye on the jars', lob: 'Shoot the bombs back' }[k], 2.6); }
-    const n = f > .6 ? 3 : f > .3 ? 2 : 1, s = Math.random() < .5 ? 1 : -1, pat = [[Math.random() < .5 ? 'duck' : 'side'], ['side', 'duck'], ['side', 'duck', 'side']][n - 1];
-    pat.forEach((k, i) => g.soon.push({ t: i * .85, f: () => { if (!this.dead && g.state === 'play') g.blade(this.mouth(new THREE.Vector3()), k, i ? -s : s); } })); g.audio.growl(this.p, 2); this.bt = 6.4 - f * 2.2 + n * .85;
+    const n = Math.min(4, (f > .6 ? 3 : f > .3 ? 2 : 1) + (g.diff > 1.1 ? 1 : 0) + (STAGE.i > 2 ? 1 : 0)), s = Math.random() < .5 ? 1 : -1, pat = [[Math.random() < .5 ? 'duck' : 'side'], ['side', 'duck'], ['side', 'duck', 'side'], ['side', 'side', 'duck', 'side']][n - 1];
+    pat.forEach((k, i) => g.soon.push({ t: i * .7, f: () => { if (!this.dead && g.state === 'play') g.blade(this.mouth(new THREE.Vector3()), k, i % 2 ? -s : s, 1.2); } })); g.audio.growl(this.p, 2); this.bt = 4.4 - f * 1.6 + n * .7;
   }
   heatOf(q) { if (this.glow) return this.glow(q); if (!this.wind) return 0; const n = q.d.name, w = this.wind; if (this.kind === 'giant') return (this.fist ? n === 'fist' + this.fist || n === 'fore' + this.fist : n === 'body' ? .0 : n === 'neck') ? w : 0; if (this.kind === 'heron') return n === 'neck' || n === 'head' ? w : 0; return q.d.limb ? w * .25 : w * .7; }
   walk(x, z, sp, dt) { const dx = x - this.p.x, dz = z - this.p.z, d = Math.hypot(dx, dz), m = this.lame ? Math.max(.3, 1 - this.lame * .16) : 1; if (d < .05) return true; const k = Math.min(d, sp * m * dt); this.p.x += dx / d * k; this.p.z += dz / d * k; this.sp = sp * m; return d < .3; }
@@ -268,7 +268,7 @@ export class Game {
   }
   gob(from, dur, dmg, side = 0) { const h = this.player.head, to = A.set(h.x + side * .35, h.y - .12, h.z), v = to.clone().sub(from).divideScalar(dur); v.y += .5 * 5.2 * dur; this.gobs.push({ p: from.clone(), v, t: 0, dur, r: .13 * (dmg > 1 ? 1.5 : 1.15), dmg: 1 }); this.fx.flash(from, .9); }
   // a violet wall that cannot be shot. duck: get under it. side: it fills one side and the middle, so step to the other
-  blade(from, k, s = 1) { const P = this.player, z = Math.min(from.z, -4); this.blades.push({ k, s, z, z0: z, t: 0, v: 6.2 * Math.sqrt(this.diff), y: P.tall - .20, x: P.cx - s * .08 }); this.audio.blade(from); this.ui.pop(new THREE.Vector3(P.cx, P.tall + .12, P.head.z - 2.4), k === 'duck' ? 'DUCK!' : s > 0 ? 'GO LEFT!' : 'GO RIGHT!', '#d9b8ff', 1.5); }
+  blade(from, k, s = 1, fast = 1) { const P = this.player, z = Math.min(from.z, -4); this.blades.push({ k, s, z, z0: z, t: 0, v: 6.2 * fast * Math.sqrt(this.diff), y: P.tall - .20, x: P.cx - s * .08 }); this.audio.blade(from); this.ui.pop(new THREE.Vector3(P.cx, P.tall + .12, P.head.z - 2.4), k === 'duck' ? 'DUCK!' : s > 0 ? 'GO LEFT!' : 'GO RIGHT!', '#d9b8ff', 1.5); }
   dodged() { this.dodges = (this.dodges || 0) + 1; this.score(100, null); this.bonus.gain(.34); this.audio.sting('drop'); const P = this.player; this.ui.pop(new THREE.Vector3(P.cx, P.tall - .1, P.head.z - 1.8), 'DODGED!', '#d9b8ff', 1.1); }
   bomb(from, by) { const h = this.player.head, dur = 2.7, v = new THREE.Vector3(h.x, .3, h.z - .5).sub(from).divideScalar(dur); v.y += .5 * 5.2 * dur; this.gobs.push({ p: from.clone(), v, t: 0, dur, r: .24, dmg: 1, bomb: 1, by }); this.fx.flash(from, 1.6); this.audio.boom(from); if (!this.told) { this.told = 1; this.ui.pop(from.clone().setY(from.y + .8), 'SHOOT IT BACK!', '#ffc04a', 1.8); } }
   // a shot or the boomerang meets something in the air. Glaze bursts; a bomb turns round and goes home
