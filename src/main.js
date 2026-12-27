@@ -3,6 +3,7 @@ import { initLook } from './look.js';
 import { ceramic, U } from './shader.js';
 import { PotShop } from './pots.js';
 import { ART, initArt, loadCreatures } from './art.js';
+import { loadHarbour } from './harbour.js';
 import { FX, Panel, Popups, text, lavaBallMat, INK, CRM, GOLD, RED, DARK, SLATE, RULE } from './fx.js';
 import { AudioKit } from './audio.js';
 import { Game } from './game.js';
@@ -19,7 +20,7 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('dev') });
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 1.75)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(+(q.get('res') || 1.0)); document.body.prepend(renderer.domElement);
   try { await Promise.all([document.fonts.load('700 40px Cinzel'), document.fonts.load('600 40px "Barlow Condensed"')]); } catch { /* fallback face */ }
-  if (ART.on) initArt(renderer);
+  if (ART.on) { initArt(renderer); await loadHarbour(); }
   say('Throwing the harbour', 30); await next(); const L = initLook(renderer);
   say('Firing the creatures', 65); await next(); const art = ART.on ? await loadCreatures(ART.creatures) : {}; const shop = new PotShop(ceramic({ SHADOWED: 1, POTS: 1 }), 900, art); for (const m of shop.meshes) { m.renderOrder = 1; L.scene.add(m); L.dyn.push(m); L.casters.push(m); }
   say('Loading the guns', 88); await next();

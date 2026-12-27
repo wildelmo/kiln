@@ -111,12 +111,12 @@ def lathe(name, prof, seg=64, smooth_n=0, wob=None, close_bottom=False, close_to
     o = new_obj(name, bm); smooth(o); return o
 
 
-def tube(name, pts, seg=12, sub=24, cap=True, flat=1.0):
-    """Swept tube through [(x, y, z, r), ...] with rounded ends."""
+def tube(name, pts, seg=12, sub=24, cap=True, flat=1.0, shape=None):
+    """Swept tube through [(x, y, z, r), ...] with rounded ends. shape(a, t) scales the radius round the section (a) and along it (t)."""
     q = catmull(pts, sub); P = q[:, :3]; Rr = q[:, 3]
     T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
     nr = np.array([0, 0, 1.0]) if abs(T[0][2]) < .9 else np.array([1.0, 0, 0]); nr = np.cross(nr, T[0]); nr /= np.linalg.norm(nr)
-    bm = bmesh.new(); rings = []
+    bm = bmesh.new(); rings = []; uvl = bm.loops.layers.uv.new('paint'); ln = np.concatenate([[0], np.cumsum(np.linalg.norm(P[1:] - P[:-1], axis=1))]); vs = []
     ext = 3 if cap else 0
     for jj in range(-ext, sub + 1 + ext):
         j = min(max(jj, 0), sub); k = 1.0; off = 0.0
@@ -126,14 +126,53 @@ def tube(name, pts, seg=12, sub=24, cap=True, flat=1.0):
             nr = nr - T[j] * np.dot(nr, T[j]); nr /= np.linalg.norm(nr)
         B = np.cross(T[j], nr); ring = []
         for i in range(seg):
-            a = i / seg * TAU; r = Rr[j] * max(k, .02)
+            a = i / seg * TAU; r = Rr[j] * max(k, .02) * (shape(a, j / sub) if shape else 1.)
             ring.append(bm.verts.new(P[j] + nr * math.cos(a) * r + B * math.sin(a) * r * flat + T[j] * off * Rr[j] * .8))
-        rings.append(ring)
+        rings.append(ring); vs.append(ln[j])
     for j in range(len(rings) - 1):
         for i in range(seg):
-            i2 = (i + 1) % seg; bm.faces.new((rings[j][i], rings[j][i2], rings[j + 1][i2], rings[j + 1][i]))
+            i2 = (i + 1) % seg; f = bm.faces.new((rings[j][i], rings[j][i2], rings[j + 1][i2], rings[j + 1][i]))
+            for l, (u, v) in zip(f.loops, ((i / seg, vs[j]), ((i + 1) / seg, vs[j]), ((i + 1) / seg, vs[j + 1]), (i / seg, vs[j + 1]))): l[uvl].uv = (u, v)
     if cap: bm.faces.new(reversed(rings[0])); bm.faces.new(rings[-1])
     bm.normal_update(); o = new_obj(name, bm); smooth(o); return o
+
+
+def sherd(name, line, width, thick=.014, curl=.5, seed=0, nu=6, nv=14, mats_idx=(0, 0, 1), out=(1, 0, 0)):
+    """A curved fragment of vessel wall following line [(x, y, z), ...] from its root to a point.
+    Faces get material slots mats_idx = (outer, inner, broken edge). out: which way the glazed face looks."""
+    import random as _r
+    R = _r.Random(seed); c = catmull([(*p, 0) for p in line], nv + 1)[:, :3]; T = np.gradient(c, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
+    out = np.array(out, float); jag = [R.uniform(-.18, .12) for _ in range(2 * (nv + 1))]; notch = R.randrange(3, nv - 3), R.choice((0, 1))
+    top, bot = [], []; bm = bmesh.new(); uvl = bm.loops.layers.uv.new('paint')
+    for j in range(nv + 1):
+        v = j / nv; nrm = out - T[j] * np.dot(out, T[j]); nrm /= np.linalg.norm(nrm); side = np.cross(T[j], nrm)
+        hw = width / 2 * (min(1., .55 + v * 4.) if v < .12 else (1 - v) ** .75) ; rt, rb = [], []
+        for i in range(nu + 1):
+            u = i / nu * 2 - 1; e = abs(u) > .99; k = 1 + (jag[j * 2 + (u > 0)] if e else 0)
+            if e and j == notch[0] and (u > 0) == notch[1]: k -= .35
+            p = c[j] + side * u * hw * k - nrm * curl * (u * u) * hw * .5; th = thick * (1 - .6 * v)
+            rt.append(bm.verts.new(p + nrm * th / 2)); rb.append(bm.verts.new(p - nrm * th / 2))
+        top.append(rt); bot.append(rb)
+    def quad(a, b, cc, d, mi):
+        f = bm.faces.new((a, b, cc, d)); f.material_index = mi
+        for l in f.loops: l[uvl].uv = (l.vert.co.y * 4, l.vert.co.z * 4)
+    for j in range(nv):
+        for i in range(nu):
+            quad(top[j][i], top[j][i + 1], top[j + 1][i + 1], top[j + 1][i], mats_idx[0]); quad(bot[j][i + 1], bot[j][i], bot[j + 1][i], bot[j + 1][i + 1], mats_idx[1])
+        quad(top[j][0], top[j + 1][0], bot[j + 1][0], bot[j][0], mats_idx[2]); quad(top[j + 1][nu], top[j][nu], bot[j][nu], bot[j + 1][nu], mats_idx[2])
+    for i in range(nu): quad(top[0][i + 1], top[0][i], bot[0][i], bot[0][i + 1], mats_idx[2]); quad(top[nv][i], top[nv][i + 1], bot[nv][i + 1], bot[nv][i], mats_idx[2])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); o = new_obj(name, bm); smooth(o, math.radians(50)); return o
+
+
+def uv_mul(o, layer, su, sv):
+    for d in o.data.uv_layers[layer].data: d.uv = (d.uv[0] * su, d.uv[1] * sv)
+
+
+def uv_planar(o, layer, fn):
+    """fn(position) -> (u, v), per vertex."""
+    if layer not in o.data.uv_layers: o.data.uv_layers.new(name=layer)
+    uv = o.data.uv_layers[layer].data
+    for l in o.data.loops: uv[l.index].uv = fn(o.data.vertices[l.vertex_index].co)
 
 
 def blob(name, r=1.0, sub=3, noise_amp=.25, noise_scale=1.5, seed=0, scale=(1, 1, 1), loc=(0, 0, 0)):
@@ -180,8 +219,9 @@ def triangulate(o):
 
 # ------------------------------------------------------------------ preview rendering
 # The harbour's light, shared by previews, lightmaps, the backdrop render and the game itself.
-# Direction is toward the sun in Blender axes (x right, y away from the player, z up): low, from the left and a little ahead.
-LIGHT = dict(sun_dir=(-.80, .42, .46), sun_strength=4.0, sun_color=(1., .90, .76), sky_strength=.040, sun_angle=1.6)
+# Direction is toward the sun in Blender axes (x right, y away from the player, z up): mid-afternoon, over the player's left shoulder,
+# so the island ahead is three quarters lit, shadows fall away to the right, and the water ahead is clear of glare.
+LIGHT = dict(sun_dir=(-.80, -.48, .36), sun_strength=4.2, sun_color=(1., .84, .64), sky_strength=.060, sun_angle=1.6)   # late afternoon: a low gold sun over the left shoulder, long shadows
 
 
 def studio(ground=True, res=(960, 540), exposure=0., light=None, sky_visible=True):
@@ -294,21 +334,31 @@ def mesh_arrays(o, uv='atlas', world=False):
     return P[src].astype(np.float32), N[src].astype(np.float32), UV[src].astype(np.float32), inv.reshape(-1).astype(np.uint32)
 
 
-def export_kmesh(path, objs, uv='atlas', world=False, meta=None):
-    """Compact mesh file: JSON header, then float32 positions, int8 normals, uint16 uvs and indices for each mesh."""
+def export_kmesh(path, objs, uv='atlas', world=False, meta=None, merge=None):
+    """Compact mesh file: JSON header, then float32 positions, int8 normals, uint16 uvs and indices for each mesh.
+    merge: name under which all objs are written as one mesh (one draw call)."""
+    parts = [(o.name, mesh_arrays(o, uv, world)) for o in objs]
+    if merge:
+        Ps, Ns, Us, Is = [], [], [], []; n = 0
+        for _, (P, N, UV, I) in parts: Ps.append(P); Ns.append(N); Us.append(UV); Is.append(I + n); n += len(P)
+        parts = [(merge, (np.concatenate(Ps), np.concatenate(Ns), np.concatenate(Us), np.concatenate(Is)))]
+    return write_kmesh(path, parts, meta)
+
+
+def write_kmesh(path, parts, meta=None):
+    """parts: [(name, (positions, normals, uvs, indices))], already in game axes."""
     import json, struct
     head = {'meshes': [], 'meta': meta or {}}; blob = bytearray(); tv = tt = 0
     def put(a):
         while len(blob) % 4: blob.append(0)
         off = len(blob); blob.extend(a.tobytes()); return off
-    for o in objs:
-        P, N, UV, I = mesh_arrays(o, uv, world)
-        big = len(P) > 65535
-        head['meshes'].append({'name': o.name, 'v': len(P), 'i': len(I), 'pos': put(P), 'nrm': put(np.clip(np.round(N * 127), -127, 127).astype(np.int8)),
-                               'uv': put(np.clip(np.round(UV * 65535), 0, 65535).astype(np.uint16)), 'idx': put(I if big else I.astype(np.uint16)), 'i32': big,
+    for name, (P, N, UV, I) in parts:
+        big = len(P) > 65535; P = np.asarray(P, np.float32)
+        head['meshes'].append({'name': name, 'v': len(P), 'i': len(I), 'pos': put(P), 'nrm': put(np.clip(np.round(N * 127), -127, 127).astype(np.int8)),
+                               'uv': put(np.clip(np.round(UV * 65535), 0, 65535).astype(np.uint16)), 'idx': put(I.astype(np.uint32) if big else I.astype(np.uint16)), 'i32': big,
                                'min': [round(float(x), 4) for x in P.min(0)], 'max': [round(float(x), 4) for x in P.max(0)]})
         tv += len(P); tt += len(I) // 3
     h = json.dumps(head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'wb') as f: f.write(b'KMSH'); f.write(struct.pack('<I', len(h))); f.write(h); f.write(blob)
-    print(f'  kmesh {os.path.basename(path)}: {len(objs)} meshes, {tv} verts, {tt} tris, {os.path.getsize(path) // 1024} KB'); return tt
+    print(f'  kmesh {os.path.basename(path)}: {len(parts)} meshes, {tv} verts, {tt} tris, {os.path.getsize(path) // 1024} KB'); return tt

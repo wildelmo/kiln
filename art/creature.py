@@ -65,3 +65,46 @@ def shell(name, outer, inner, seg, m_out, m_in, m_break, rim=None, wob=None, smo
     i = lathe(name + '_i', pi, seg, warp=w(0)); i.data.materials.append(m_in)
     b = lathe(name + '_b', [po[-1], pi[0]], seg, warp=lambda a, r, z, j, k: ((r * (wob(a, z) if wob else 1)), z + (rim[k] * rim_sign if rim else 0))); b.data.materials.append(m_break)
     o = join([o, i, b], name); cleanup(o, 1e-4); return o
+
+
+def half_shell(name, prof, a0, a1, seg=18, teeth=None, thick=.014, up=1., wob=None, smooth_n=0):
+    """Half a thrown vessel split along its length, lying on its side: the axis runs forward (-Y), up is +Z.
+    prof: [(r, t)] with t the distance forward. The shell covers angles a0..a1 round the axis (0 = up, radians).
+    teeth: heights along the two long edges (len = samples), which run on round the curve as fangs.
+    Slots: 0 outside, 1 inside, 2 the broken edge."""
+    p = catmull(prof, smooth_n) if smooth_n else np.asarray(prof, float); n = len(p); ln = np.concatenate([[0], np.cumsum(np.hypot(*(p[1:] - p[:-1]).T))])
+    if teeth is not None and len(teeth) != n: teeth = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(teeth)), teeth)
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new('paint'); rows = []
+    for j in range(n):
+        r, t = p[j]; row = []
+        for i in range(seg + 1):
+            a = a0 + (a1 - a0) * i / seg; rr = r * (wob(a, t) if wob else 1.)
+            if teeth is not None and (i == 0 or i == seg): a += (-1 if i == 0 else 1) * teeth[j] / max(rr, .02) * (1 if a1 > a0 else -1)
+            row.append(bm.verts.new((math.sin(a) * rr, -t, math.cos(a) * rr * up)))
+        rows.append(row)
+    for j in range(n - 1):
+        for i in range(seg):
+            f = bm.faces.new((rows[j][i], rows[j + 1][i], rows[j + 1][i + 1], rows[j][i + 1]))
+            for l, (u, v) in zip(f.loops, ((i / seg, ln[j]), (i / seg, ln[j + 1]), ((i + 1) / seg, ln[j + 1]), ((i + 1) / seg, ln[j]))): l[uvl].uv = (u, v)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); o = new_obj(name, bm)
+    # make sure the outside faces out before giving it thickness
+    c = sum((v.co for v in o.data.vertices), Vector()) / len(o.data.vertices); f0 = o.data.polygons[len(o.data.polygons) // 2]
+    axis = Vector((0, f0.center.y, 0));
+    if (f0.center - axis).dot(f0.normal) < 0:
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
+    mod(o, 'SOLIDIFY', thickness=thick, offset=-1., material_offset=1, material_offset_rim=2, use_rim=True); smooth(o, math.radians(50)); return o
+
+
+def strap(a, t):
+    """Cross-section of a pulled handle: a thumb groove down the back."""
+    d = (a + math.pi) % TAU - math.pi; return 1 - .30 * math.exp(-(d / .55) ** 2) + .10 * math.exp(-((abs(d) - .95) / .3) ** 2)
+
+
+def lid_shell(name, inner, outer, seg, m_out, m_in, m_break, rim=None, wob=None, smooth_n=(10, 22)):
+    """A thick-walled cover: inner runs from the apex down the inside to the rim, outer from the rim up the outside to the knob.
+    rim: per-vertex lengths of the fangs that hang from the lower edge."""
+    pi = catmull(inner, smooth_n[0]); po = catmull(outer, smooth_n[1]); rim = rim or [0.] * seg; w = wob or (lambda a, z: 1.)
+    a = lathe(name + '_i', pi, seg, warp=lambda an, r, z, j, i: (r * w(an, z), z - (rim[i] if j == len(pi) - 1 else 0))); a.data.materials.append(m_in)
+    b = lathe(name + '_b', [pi[-1], po[0]], seg, warp=lambda an, r, z, j, i: (r * w(an, z), z - rim[i])); b.data.materials.append(m_break)
+    c = lathe(name + '_o', po, seg, warp=lambda an, r, z, j, i: (r * w(an, z), z - (rim[i] if j == 0 else 0))); c.data.materials.append(m_out)
+    o = join([c, a, b], name); cleanup(o, 1e-4); return o

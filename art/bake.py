@@ -24,11 +24,12 @@ class Baker:
         self.name = name; self.size = size
         self.util = new_image(name + '_util', size, fl=True)
         self.im = {k: new_image(f'{name}_{k}', size, fl=True) for k in ('base', 'rme', 'csh', 'nrm')}
-        self.out = {}
+        self.out = {}; self.mpx = 16
 
     # ---- UVs
     def unwrap(self, objs, angle=66., margin=.004, weights=None):
         """One shared atlas for all objs. weights: {object name: texel density multiplier}."""
+        self.mpx = max(2, int(self.size * margin * .45))       # objects bake one at a time: a margin wider than half the gap would paint over the neighbours
         bpy.ops.object.select_all(action='DESELECT')
         for o in objs:
             if 'atlas' not in o.data.uv_layers: o.data.uv_layers.new(name='atlas')
@@ -55,14 +56,19 @@ class Baker:
                 uvn = nt.nodes.get('_bakeuv') or nt.nodes.new('ShaderNodeUVMap'); uvn.name = '_bakeuv'; uvn.uv_map = 'atlas'; nt.links.new(uvn.outputs[0], nd.inputs[0])
 
     def _run(self, objs, typ, samples, **kw):
-        sc = bpy.context.scene; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.render.bake.margin = 16; sc.render.bake.margin_type = 'EXTEND'
+        sc = bpy.context.scene; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.render.bake.margin = self.mpx; sc.render.bake.margin_type = 'EXTEND'
         sc.render.bake.use_clear = False; sc.render.bake.target = 'IMAGE_TEXTURES'
         t = time.time()
         for o in objs:
             active(o); bpy.ops.object.bake(type=typ, **kw)
         print(f'  bake {typ} x{len(objs)} {samples}spp {time.time() - t:.1f}s'); sys.stdout.flush()
 
-    def bake_util(self, objs, samples=24, local=True, wide=.25, tight=.035, bevel=.012):
+    def neutral(self):
+        """No occlusion, no edges: lets unbaked materials render sensibly in the big pictures (light probe, previews)."""
+        a = np.tile(np.array([1, 1, 0, 1], np.float32), self.size * self.size); self.util.pixels.foreach_set(a); self.util.update(); self.util.pack()
+
+    def bake_util(self, objs, samples=24, local=True, wide=.25, tight=.035, bevel=.012, scale=1.):
+        wide *= scale; tight *= scale; bevel *= scale
         """R: wide occlusion, G: tight occlusion, B: edge sharpness."""
         m, g = mats.new_mat('_util')
         col = g.call('ShaderNodeCombineXYZ', {0: g.ao(wide, 1, only_local=local), 1: g.ao(tight, 1, only_local=local), 2: g.edge(bevel, 2)})
@@ -103,6 +109,33 @@ class Baker:
         self._run(objs, 'NORMAL', samples, normal_space='OBJECT', normal_r='POS_X', normal_g='POS_Z', normal_b='NEG_Y')
         bpy.context.scene.cycles.use_denoising = True
 
+    # ---- lighting
+    def bake_light(self, objs, size=1024, samples=96, lmax=2.):
+        """Lightmap on the atlas. RGB: light that does not come straight from the sun (sky and all bounces) per unit of albedo, stored as
+        sqrt(x / lmax). A: how much of the sun's disc each texel sees. Expects a lamp object 'sun' and a world with a Background node."""
+        sc = bpy.context.scene; sun = bpy.data.objects['sun']; bg = sc.world.node_tree.nodes['Background']; s0 = bg.inputs[1].default_value
+        im = {k: new_image(f'{self.name}_l{k}', size, fl=True) for k in ('sky', 'bnc', 'lit', 'open')}
+        def run(k, typ, **kw):
+            self._targets(objs, im[k]); sc.cycles.samples = samples; sc.cycles.use_denoising = True; sc.render.bake.margin = max(2, self.mpx * size // self.size); sc.render.bake.margin_type = 'EXTEND'
+            sc.render.bake.use_clear = False; sc.render.bake.target = 'IMAGE_TEXTURES'; t = time.time()
+            for o in objs: active(o); bpy.ops.object.bake(type=typ, **kw)
+            print(f'  light {k} {time.time() - t:.1f}s'); sys.stdout.flush()
+        sun.hide_render = True; run('sky', 'DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'})
+        sun.hide_render = False; bg.inputs[1].default_value = 0.; run('bnc', 'DIFFUSE', pass_filter={'INDIRECT'})
+        mb = sc.cycles.max_bounces; sc.cycles.max_bounces = 0; run('lit', 'DIFFUSE', pass_filter={'DIRECT'})
+        sun.data.use_shadow = False; run('open', 'DIFFUSE', pass_filter={'DIRECT'}); sun.data.use_shadow = True
+        sc.cycles.max_bounces = mb; bg.inputs[1].default_value = s0
+        a = px(im['sky'])[..., :3] + px(im['bnc'])[..., :3]; lit = px(im['lit'])[..., :3].sum(2); op = px(im['open'])[..., :3].sum(2)
+        vis = np.where(op > 1e-3, lit / np.maximum(op, 1e-3), 0.)
+        self.light = np.dstack([np.sqrt(np.clip(a / lmax, 0, 1)), np.clip(vis, 0, 1)])
+        for i in im.values(): bpy.data.images.remove(i)
+        return self.light
+
+    def save_light(self, outdir, ktx=True):
+        from PIL import Image
+        p = os.path.join(TMP, f'{self.name}_l.png'); Image.fromarray((self.light * 255 + .5).astype(np.uint8), 'RGBA').save(p); self.out['l'] = p
+        if ktx: to_ktx(p, os.path.join(outdir, f'{self.name}_l.ktx2'), srgb=False)
+
     # ---- to disk
     def save(self, outdir, ktx=True, sizes=None):
         """Writes <name>_c (colour + skin mask), _n (object normal in game axes + crack field), _m (AO, roughness, metal, heat)."""
@@ -115,7 +148,7 @@ class Baker:
         m = np.dstack([u[..., 0:1], rme[..., 0:1], rme[..., 1:2], rme[..., 2:3]])
         for k, a in (('c', c), ('n', n), ('m', m)):
             p = os.path.join(TMP, f'{self.name}_{k}.png'); im = Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
-            if sizes and k in sizes and sizes[k] != self.size: im = im.resize((sizes[k], sizes[k]), Image.LANCZOS)
+            if sizes and k in sizes and sizes[k] != self.size: im = Image.merge('RGBA', [ch.resize((sizes[k], sizes[k]), Image.LANCZOS) for ch in im.split()])   # channel by channel: alpha here is data, not coverage
             im.save(p); self.out[k] = p
             if ktx: to_ktx(p, os.path.join(outdir, f'{self.name}_{k}.ktx2'), srgb=(k == 'c'))
         return self.out
@@ -125,7 +158,7 @@ class Baker:
         m, g = mats.new_mat(self.name + '_pv'); uv = g.uv('atlas')
         ims = {}
         for k in ('c', 'n', 'm'):
-            im = bpy.data.images.load(self.out[k]); im.colorspace_settings.name = 'sRGB' if k == 'c' else 'Non-Color'; ims[k] = im
+            im = bpy.data.images.load(self.out[k]); im.colorspace_settings.name = 'sRGB' if k == 'c' else 'Non-Color'; im.alpha_mode = 'CHANNEL_PACKED'; ims[k] = im
         cn = g.n('ShaderNodeTexImage', image=ims['c']); g.set(cn.inputs[0], uv)
         nn = g.n('ShaderNodeTexImage', image=ims['n']); g.set(nn.inputs[0], uv)
         mn = g.n('ShaderNodeTexImage', image=ims['m']); g.set(mn.inputs[0], uv)

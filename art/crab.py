@@ -8,12 +8,15 @@ TERRA = (.46, .19, .10)
 m_out = mats.ceramic('crab_out', U, body=TERRA, glaze=(.80, .73, .58), glaze_attr='glaze', soot_attr='soot', hot_attr=None, drip=.07, crack=6., crack_seed=1.)
 m_in = mats.ceramic('crab_in', U, body=(.10, .07, .06), glaze_attr=None, glazed=0., rings=90., grime=.6, hot_attr='hot', skin=0.)
 m_brk = mats.ceramic('crab_break', U, body=(.62, .40, .28), glaze_attr=None, glazed=0., rings=0., grime=.25, hot_attr='hot', skin=0., speck=1.)
-m_lava = mats.lava('crab_lava', U)
+m_lava = mats.lava('crab_lava', U, crust=.7, scale=.30)
+m_ember = mats.lava('crab_ember', U, crust=1.05, scale=.17, gain=.75)          # joints: a crust of clinker, fire only in its cracks
 
 SEG = 64
 # ---- body: the lower half of the pot, its broken rim a row of fangs
 rim = tooth_row(SEG, 15, .05, .10, 4)
-wob = lambda a, z: 1 + .018 * math.sin(a * 2 + 1.3) + .010 * math.sin(a * 5 + z * 9)
+def wob(a, z):                                             # thrown by hand, slumped in the firing, knocked about since
+    d = ((a - 4.3 + math.pi) % TAU - math.pi); dent = math.exp(-(d / .5) ** 2 - ((z + .08) / .16) ** 2)
+    return 1 + .030 * math.sin(a * 2 + 1.3) + .014 * math.sin(a * 3 + z * 7) + .008 * math.sin(a * 7 + z * 11) - .075 * dent
 body = shell('body', [(0, -.272), (.13, -.27), (.245, -.215), (.318, -.10), (.345, .03), (.328, .115), (.300, .165), (.300, .185)],
              [(.276, .185), (.278, .16), (.304, .11), (.320, .03), (.292, -.09), (.22, -.19), (.0, -.235)], SEG, m_out, m_in, m_brk, rim, wob)
 core = lathe('core', catmull([(.31, -.04), (.22, .0), (.10, .022), (.0, .03)], 6), 24); core.data.materials.append(m_lava)
@@ -23,10 +26,11 @@ for s in (-1, 1):
     if s > 0:  # one handle snapped off short
         c = blob('c', .12, 2, .3, 6., 5, loc=(.50, 0, -.02)); c.data.materials.append(m_brk); h.data.materials.append(m_brk); boolean(h, c)
     lugs.append(h)
+hole = blob('c', .085, 3, .4, 9., 31, loc=(math.sin(.85) * .33, -math.cos(.85) * .33, -.06), scale=(1.2, 1.2, .9)); hole.data.materials.append(m_brk); boolean(body, hole)   # a knock right through the wall: fire behind it
 body = join([body, core] + lugs, 'body')
 paint(body, 'glaze', lambda p, n: (p.z - .035) / .10)
 paint(body, 'soot', lambda p, n: max(0., min(1., (p.z - .11) / .10)) * .8 * max(0., min(1., (.345 - math.hypot(p.x, p.y)) / .02)))
-paint(body, 'hot', lambda p, n: max(0., 1 - (math.hypot(p.x, p.y, p.z - .0) - .24) / .12) if math.hypot(p.x, p.y) < .31 else 0.)
+paint(body, 'hot', lambda p, n: (max(0., min(1., 1 - (p.z - .0) / .13)) ** 1.6 if math.hypot(p.x, p.y) < .31 and (n.z > .2 or math.hypot(n.x, n.y) > 0 and (n.x * p.x + n.y * p.y) < 0) else 0.))
 C.part('body', body)
 
 # ---- lid: the upper half, hinged at the back, fangs pointing down; a piece is missing
@@ -46,21 +50,24 @@ cut = blob('c', .13, 3, .35, 5., 11, loc=(-.17, -.17, .10), scale=(1, 1.2, .9));
 move(lid, (0, -.25, .02))                                     # the hinge is at the back of the rim
 paint(lid, 'glaze', lambda p, n: 1.2 - 2.2 * max(0., (p.z - .21) / .06))
 paint(lid, 'soot', lambda p, n: max(0., min(1., (.075 - p.z) / .07)) * .9)
-paint(lid, 'hot', lambda p, n: .55 * max(0., 1 - math.hypot(p.x, p.y + .25) / .22) if n.z < -.2 else 0.)
+paint(lid, 'hot', lambda p, n: .16 * max(0., 1 - math.hypot(p.x, p.y + .25) / .2) if n.z < -.2 else 0.)
 C.part('lid', lid)
 
-# ---- legs: a broken handle for a thigh, a claw of pot wall for a shin, embers for joints
+# ---- legs: a length of pulled handle for a thigh, a sherd of pot wall for a claw, a coal for each joint
+strap = lambda a, t: 1 - .30 * math.exp(-(((a + math.pi) % TAU - math.pi) / .55) ** 2) + .10 * math.exp(-((abs((a + math.pi) % TAU - math.pi) - .95) / .3) ** 2)   # a thumb groove down the back
 for i in range(6):
     sp = C.spec['parts'][2 + i * 2]; a = sp['flags']['ang']; R = random.Random(i * 7 + 3)
-    th = tube('th', [(-.03, 0, -.02, .046), (.07, 0, .085, .060 + R.uniform(-.004, .006)), (.18, 0, .145, .055), (.262, 0, .136, .043)], seg=10, sub=9, flat=.78); th.data.materials.append(m_out)
-    e = blob('e', .052, 2, .12, 9., i, loc=(0, 0, 0)); smooth(e); e.data.materials.append(m_lava)
+    th = tube('th', [(-.03, 0, -.02, .040), (.07, 0, .085, .050 + R.uniform(-.004, .006)), (.18, 0, .145, .047), (.262, 0, .136, .036)], seg=14, sub=10, flat=1.45, shape=strap); th.data.materials.append(m_out)
+    c = blob('c', .05, 2, .35, 12., i + 40, loc=(.30, 0, .135), scale=(1, 1.6, 1.6)); c.data.materials.append(m_brk); th.data.materials.append(m_brk); boolean(th, c)      # snapped off where the claw hangs
+    e = blob('e', .036, 2, .22, 16., i, loc=(0, 0, 0)); smooth(e); e.data.materials.append(m_ember)
     th = join([th, e], 'th'); paint(th, 'glaze', lambda p, n: (p.z - .085 + .03 * math.sin(p.x * 40 + i)) / .05); paint(th, 'soot', lambda p, n: .8 * max(0., 1 - math.hypot(p.x, p.z) / .075) + .8 * max(0., 1 - math.hypot(p.x - .262, p.z - .136) / .06)); paint(th, 'hot', lambda p, n: 0.)
     spin(th, a - math.pi / 2)
     C.part('leg%d' % i, th)
-    sh = tube('sh', [(0, 0, .015, .040), (.045 + R.uniform(-.01, .01), 0, -.11, .050), (.105, 0, -.31, .034), (.134, 0, -.516, .005)], seg=8, sub=10, flat=.66, cap=True); sh.data.materials.append(m_out)
-    c = blob('c', .035, 2, .3, 14., i + 20, loc=(.085 + R.uniform(-.01, .01), .03 * R.choice((-1, 1)), -.20 - R.uniform(0, .12))); c.data.materials.append(m_brk); sh.data.materials.append(m_brk); boolean(sh, c)
-    e = blob('e', .047, 2, .12, 9., i + 9); smooth(e); e.data.materials.append(m_lava)
-    sh = join([sh, e], 'sh'); paint(sh, 'glaze', lambda p, n: (p.z + .07 + .03 * math.sin(p.y * 60 + i)) / .04); paint(sh, 'soot', lambda p, n: max(0., 1 - math.hypot(p.x, p.z) / .085) * .9 + max(0., (-.44 - p.z) / .08) * .4); paint(sh, 'hot', lambda p, n: 0.)
+    bend = R.uniform(-.012, .012)
+    sh = sherd('sh', [(-.012, 0, .035), (.040 + R.uniform(-.008, .008), bend, -.10), (.098, bend * 1.5, -.31), (.134, 0, -.516)], .125 + R.uniform(-.015, .02), .017, .55, i + 60, mats_idx=(0, 0, 1), out=(1, 0, .25))
+    sh.data.materials.append(m_out); sh.data.materials.append(m_brk)
+    e = blob('e', .033, 2, .22, 16., i + 9); smooth(e); e.data.materials.append(m_ember)
+    sh = join([sh, e], 'sh'); paint(sh, 'glaze', lambda p, n: (n.x * 2.2 - .2 + (p.z + .30) * 2.4 + .25 * math.sin(p.y * 70 + i))); paint(sh, 'soot', lambda p, n: max(0., 1 - math.hypot(p.x, p.z) / .07) * .9 + max(0., (-.44 - p.z) / .08) * .5); paint(sh, 'hot', lambda p, n: 0.)
     spin(sh, a - math.pi / 2)
     C.part('shin%d' % i, sh)
 for o in C.objs(): smooth(o, math.radians(42))

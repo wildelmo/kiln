@@ -1,4 +1,5 @@
 """Smart materials: one recipe that reacts to the mesh (edges, hollows, painted masks) the way fired clay and glaze do."""
+import math
 import bpy
 from nodes import G, V
 
@@ -7,7 +8,7 @@ PORCELAIN = (.80, .80, .76)
 CREAM = (.78, .72, .60)
 TERRA = (.50, .22, .12)
 BISQUE = (.74, .66, .54)
-GOLD = (1.0, .72, .30)
+GOLD = (1.0, .66, .22)
 
 
 def new_mat(name):
@@ -46,7 +47,7 @@ def mesh_maps(g, util, scale=1.0):
 
 def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_deep=None, paint=None, paint_col=COBALT, paint_uv='paint',
             glaze_attr='glaze', glazed=1.0, drip=.06, drip_scale=9., craze=55., craze_stain=.55, wear=.5, grime=.5, rings=160., gloss=.09,
-            gold_attr=None, hot_attr='hot', soot_attr=None, crack=7., crack_seed=0., speck=.5, skin=1., hot_gain=1., scale=1.0):
+            gold_attr=None, hot_attr='hot', soot_attr=None, crack=7., crack_seed=0., speck=.5, skin=1., hot_gain=1., scale=1.0, gold_map=None, gold_uv='paint', moss_attr=None, hairline=1., paint_k=(4.6, 3.4, 1.45), worn=0., wet=0.):
     """body: fired clay colour. glaze: colour at normal thickness; glaze_thin where it runs thin on edges; glaze_deep where it pools.
     paint: image of underglaze brushwork (white = pigment) read through the 'paint' UV. glaze_attr: signed point attribute, >0 is glazed;
     None with glazed=1 means glazed all over, glazed=0 bare clay. scale: multiply all feature sizes (for big scenery)."""
@@ -91,11 +92,11 @@ def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_dee
     gd = glaze_deep or [c * .55 for c in glaze]
     gc = g.ramp(thick, [(.0, gt), (.42, glaze), (1., gd)])
     if paint is not None:
+        # cobalt under the glaze absorbs like a filter: thin washes are a clear mid blue, a loaded stroke goes to blue-black
         pv = g.image(paint, g.uv(paint_uv))
-        pk = (pv * (.75 + .5 * n_fine) * (.8 + .4 * n_big)).sat()
-        heap = g.ss(pk, .78, 1.0)
-        pc = g.mix(heap * .7, paint_col, [c * .25 for c in paint_col])
-        gc = g.mix(pk, gc, pc)
+        pk = (pv * (.80 + .4 * n_fine) * (.85 + .3 * n_big)).sat()
+        tr = g.vec(g.m('POWER', math.exp(-paint_k[0]), pk), g.m('POWER', math.exp(-paint_k[1]), pk), g.m('POWER', math.exp(-paint_k[2]), pk))
+        gc = g.vm('MULTIPLY', gc, tr)
     # crazing: a net of hairline cracks in the glaze, stained with age
     cz = g.voronoi(g.vm('ADD', Ps, g.vm('SCALE', g.noise(Ps, 7., 2, .5, out='Color'), scale=.02)), craze, 'DISTANCE_TO_EDGE')
     cz_line = (1 - g.ss(cz, .0, .035)) * g.ss(n_mid + n_big * .5, .55, .95)
@@ -117,19 +118,33 @@ def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_dee
         gold = ck_line * g.ss(g.attr(gold_attr) + (n_big - .5) * .6, .35, .55)
         base = g.mix(gold, base, GOLD)
     else:
-        base = g.mix((1 - g.ss(ck, .0, .006)) * .6, base, (.08, .06, .05))
+        base = g.mix((1 - g.ss(ck, .0, .006)) * .6 * hairline, base, (.08, .06, .05))
+    if gold_map is not None:
+        gm = g.ss(g.image(gold_map, g.uv(gold_uv)) + (n_fine - .5) * .25, .35, .6)
+        gold = gm if gold is None else gold.max(gm); base = g.mix(gm, base, GOLD)
     # ---- age: dirt in hollows, soot
     dirt = ((1 - ao_tight) * 1.4 + (1 - ao_wide) * .5 + (n_mid - .5) * .5).sat() * grime
     base = g.mix(dirt * .75, base, (.11, .085, .06))
+    moss = None
+    if moss_attr:                                                 # sea growth and weather: green-black slime where the water reaches, lichen above
+        moss = g.ss(g.attr(moss_attr) + (n_mid - .5) * .9 + (n_fine - .5) * .25, .35, .75)
+        base = g.mix(moss * .92, base, g.mix(n_big, (.035, .06, .025), (.09, .10, .035)))
     soot = None
     if soot_attr:
         soot = (g.attr(soot_attr) * (.6 + .8 * n_mid)).sat()
         base = g.mix(soot * .92, base, (.018, .015, .013))
     # ---- gloss
     rg = gloss + g.ss(n_mid, .45, .8) * .10 + dirt * .45 + cz_line * .15
+    if worn:                                                      # walked dull in broad patches, still bright where feet do not go
+        rg = rg + g.ss(n_big * .65 + n_mid * .35, .36, .60) * worn
+    pud = None
+    if wet:                                                       # standing water in the low places: a mirror, and the glaze darker under it
+        pud = g.ss(g.noise(g.vm('ADD', Ps, (11.3, 4.1, 0.)), 1.15, 3, .5), .60, .635) * wet
+        rg = g.lerp(pud, rg, .025); base = g.mix(pud * .22, base, (.02, .03, .04))
     rb = .78 + (n_fine - .5) * .2
     rough = g.lerp(glz_c, rb, rg)
     if soot is not None: rough = g.lerp(soot, rough, .85)
+    if moss is not None: rough = g.lerp(moss, rough, .55 + n_fine * .3)
     metal = 0.
     if gold is not None: rough = g.lerp(gold, rough, .28 + n_fine * .12); metal = gold
     # ---- relief (metres)
@@ -137,6 +152,7 @@ def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_dee
     ring = g.wave(g.vec(0., 0., z), rings / 6.283, .6, 2, 1.5) - .5
     h = glz * .0007 + lip * .0012 - cz_line * .00025 * glz_c - chip * glz * .0012 + ring * .0006 * (1 - glz * .75) + (n_grit - .5) * .0003 * (1 - glz_c) + (n_mid - .5) * .0012 - ck_line * .0012
     if gold is not None: h = h + gold * .0022
+    if pud is not None: h = h * (1 - pud)
     ch = dict(base=base, rough=rough, metal=metal, normal=g.bump(h * scale, 1., 1.), height=h, ao=ao_wide, crack=g.ss(ck0, 0., .22), skin=skin)
     if hot_attr:
         hot = (g.attr(hot_attr) * hot_gain * (.55 + .9 * n_mid)).sat()
@@ -144,13 +160,13 @@ def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_dee
     return finish(m, g, ch)
 
 
-def lava(name, util=None, crust=.45, scale=1.0):
+def lava(name, util=None, crust=.45, scale=1.0, gain=1.0):
     """Molten core: bright cracks between cooling plates."""
     m, g = new_mat(name); P = g.vm('SCALE', g.coord('Object'), scale=1. / scale)
     w = g.vm('ADD', P, g.vm('SCALE', g.noise(P, 4., 3, .6, out='Color'), scale=.25))
     cell = g.voronoi(w, 9., 'DISTANCE_TO_EDGE'); n = g.noise(P, 18., 4, .6)
     plate = g.ss(cell + (n - .5) * .12, .02, .14)            # 1 on cooled plates
-    heat = (1 - plate * (crust + .5 * n)).sat()
+    heat = (1 - plate * (crust + .5 * n)).sat() * gain
     base = g.mix(plate, (.25, .05, .01), (.035, .028, .025))
     ch = dict(base=base, rough=g.lerp(plate, .5, .9), metal=0., emit=heat, skin=0., normal=g.bump(plate * .004 * scale, 1., 1.), ao=g.m('ADD', 1., 0.), crack=g.m('ADD', 1., 0.), height=plate * .004)
     return finish(m, g, ch)
@@ -167,4 +183,25 @@ def simple(name, util=None, base=(.5, .5, .5), rough=.6, metal=0., bump_scale=40
     r = rough + dirt * .3 - edge * wear * .15 + (n2 - .5) * .15
     ch = dict(base=b, rough=r, metal=metal, normal=g.bump((n2 - .5) * bump_amt * scale, 1., 1.), ao=aw, crack=g.m('ADD', 1., 0.), height=(n2 - .5) * bump_amt, skin=0.)
     if emit is not None: ch['emit'] = g.m('ADD', emit, 0.)
+    return finish(m, g, ch)
+
+
+def rope(name, util=None, base=(.40, .31, .19), strands=3., pitch=.16, radius=.065, moss_attr=None):
+    """Laid rope: three strands twisted round each other, fuzzed and salt-bleached on top, dark between the strands."""
+    m, g = new_mat(name); u, v, _ = g.xyz(g.uv('paint')); P = g.coord('Object')
+    ph = u * strands + v / pitch; s1 = g.m('SINE', ph * 3.14159, 0.).abs()                       # 0 in the grooves, 1 on the strand crowns
+    yarn = g.m('SINE', (u * strands * 7. - v / pitch * 5.) * 3.14159, 0.).abs()
+    n1 = g.noise(P, 6., 3, .6); n2 = g.noise(P, 140., 2, .6); aw, ao, ed = mesh_maps(g, util, 1.)
+    b = g.mix(n1, [c * .7 for c in base], [min(1, c * 1.25) for c in base]); b = g.mix((1 - s1) * .75, b, [c * .22 for c in base])
+    b = g.mix(g.ss(s1 * (.6 + .8 * n1), .75, 1.) * .35, b, (.62, .56, .44)); b = g.mix((1 - yarn) * .25, b, [c * .5 for c in base])
+    rough = .92
+    if moss_attr:
+        ms = g.ss(g.attr(moss_attr) + (n1 - .5) * .8, .35, .7); b = g.mix(ms * .9, b, (.04, .07, .03)); rough = g.lerp(ms, .92, .6)
+    h = s1 ** .6 * radius * .30 + yarn * radius * .035 + (n2 - .5) * radius * .03
+    ch = dict(base=b, rough=rough, metal=0., normal=g.bump(h, 1., 1.), ao=aw, crack=g.m('ADD', 1., 0.), height=h, skin=0.)
+    return finish(m, g, ch)
+
+
+def sand(name):
+    m, g = new_mat(name); ch = dict(base=g.mix(g.noise(g.coord('Object'), .5, 3, .6), (.10, .12, .10), (.16, .17, .14)), rough=.9, metal=0.)
     return finish(m, g, ch)

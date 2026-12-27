@@ -15,6 +15,14 @@ export async function loadTex(name, { srgb = false, aniso = ART.aniso } = {}) {
 }
 export async function loadSet(name) { const [c, n, m] = await Promise.all([loadTex(name + '_c', { srgb: true }), loadTex(name + '_n'), loadTex(name + '_m')]); return (ART.sets[name] = { c, n, m }); }
 
+export async function loadCube(name) { const t = await ktx.loadAsync(ART.dir + name + '.ktx2'); t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; }
+// light probe written by art/envmap.py: a cube of half floats whose mip levels are blurred for rising roughness, the last two holding diffuse light
+export async function loadEnv(name) {
+  const buf = await (await fetch(ART.dir + name + '.kenv')).arrayBuffer(), dv = new DataView(buf), hl = dv.getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))); let off = 8 + hl; const lv = [];
+  for (let l = 0; l < head.levels; l++) { const n = head.size >> l, faces = []; for (let f = 0; f < 6; f++) { const d = new THREE.DataTexture(new Uint16Array(buf, off, n * n * 4), n, n, THREE.RGBAFormat, THREE.HalfFloatType); off += n * n * 8; faces.push(d); } lv.push(faces); }
+  const t = new THREE.CubeTexture(lv[0]); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.mipmaps = lv.slice(1).map((f) => ({ image: f })); t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; t.userData = head; return t;
+}
+
 // ---- compact meshes written by art/kit.py
 export async function loadMeshes(name, { plain = false } = {}) {
   const buf = await (await fetch(ART.dir + name + '.kmesh')).arrayBuffer(), dv = new DataView(buf), hl = dv.getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), base = 8 + hl, out = {};
@@ -37,6 +45,81 @@ const LIGHT = /* glsl */`
     float a=rough*rough; vec3 dx=dFdx(N), dy=dFdy(N); a=clamp(a+min(2.*(dot(dx,dx)+dot(dy,dy)),.2),.004,1.); float a2=a*a;
     float d=nh*nh*(a2-1.)+1.; float D=a2/(d*d); float vis=.5/(nl*(nv*(1.-a)+a)+nv*(nl*(1.-a)+a)+1e-4); return min(D*vis,40.); }
 `;
+const SHADOW = /* glsl */`
+  float shadowAt(vec3 s){ if (all(greaterThan(s,vec3(.002)))&&all(lessThan(s,vec3(.998)))) { const float o=.00055;
+    return (texture(uShadow,vec3(s.xy+vec2(-o,-o),s.z))+texture(uShadow,vec3(s.xy+vec2(o,-o),s.z))+texture(uShadow,vec3(s.xy+vec2(-o,o),s.z))+texture(uShadow,vec3(s.xy+vec2(o,o),s.z)))*.25; } return 1.; }
+`;
+// what the sea does to anything seen through it: a net of caustic light on the way down, colour lost on the way back up to the eye
+const SEA = /* glsl */`
+  uniform float uSea; uniform sampler2D uWat;
+  float caustic(vec3 w){ float d=uSea-w.y; vec2 p=w.xz+d*uSun.xz/uSun.y*.75;
+    float a=texture2D(uWat,p*.10+uTime*vec2(.011,.006)).b, b=texture2D(uWat,p*.137-uTime*vec2(.008,.012)).b;
+    return mix(1.,.55+min(a,b)*6.5,smoothstep(.0,.5,d)*exp(-d*.10)); }
+  vec3 undersea(vec3 c, vec3 w, vec3 V){ float d=uSea-w.y; if (d<=0.) return c;
+    float path=d/max(V.y,.07)+d*1.3; vec3 T=exp(-vec3(.42,.070,.060)*path); return c*T+vec3(.004,.050,.080)*(1.-T.g); }
+`;
+const SET_VERT = /* glsl */`
+  uniform mat4 uShadowM; varying vec2 vUv; varying vec3 vW; varying vec3 vS;
+  void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vS=(uShadowM*vec4(w.xyz+normal*.03,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+// static scenery: baked colour, world-space normal and masks, plus a lightmap (rgb: sky and bounce light, a: how much sun gets through)
+const SET_FRAG = /* glsl */`
+  precision highp float; precision highp sampler2DShadow;
+  uniform sampler2D uC,uN,uM,uL,uTex; uniform samplerCube uEnv; uniform sampler2DShadow uShadow;
+  uniform vec3 uSun,uSunC; uniform float uTime,uEncode,uEnvLod,uSunK;
+  varying vec2 vUv; varying vec3 vW; varying vec3 vS;
+  ${COMMON} ${LIGHT} ${SHADOW} ${SEA}
+  void main(){
+    vec4 l4=texture2D(uL,vUv); vec3 irr=l4.rgb*l4.rgb*2.; float vis=min(l4.a,shadowAt(vS));
+    vec3 V=normalize(cameraPosition-vW);
+    #ifdef BED
+      vec2 g=(texture2D(uWat,vW.xz*.21).rg-.5)*1.2+(texture2D(uWat,vW.xz*.023).rg-.5)*.8; vec3 N=normalize(vec3(-g.x,1.,-g.y));
+      float sp=texture2D(uTex,vW.xz*.05).b; vec3 alb=mix(vec3(.50,.45,.36),vec3(.72,.67,.55),sp); float nl=clamp(dot(N,uSun),0.,1.);
+      vec3 c=alb*(uSunC*uSunK*vis*nl*caustic(vW)+irr);
+    #else
+      vec4 c4=texture2D(uC,vUv), n4=texture2D(uN,vUv), m4=texture2D(uM,vUv);
+      vec3 N=normalize(n4.xyz*2.-1.), alb=c4.rgb; float ao=m4.r, rough=m4.g, metal=m4.b, hot=m4.a;
+      float nv=clamp(dot(N,V),0.,1.), nl=clamp(dot(N,uSun),0.,1.);
+      vec3 sun=uSunC*uSunK*vis; if (vW.y<uSea) sun*=caustic(vW);
+      vec3 F0=mix(vec3(.04),alb,metal);
+      vec3 c=alb*(1.-metal)*(sun*nl+irr*mix(1.,ao,.5));
+      c+=F0*sunSpec(N,V,uSun,rough,nl,nv)*nl*sun*1.5;
+      vec3 R=reflect(-V,N); float open=clamp(dot(irr,vec3(1.6)),0.,1.), so=clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.);   // little sky light, little sky to mirror
+      c+=textureLod(uEnv,R,rough*uEnvLod).rgb*envBRDF(F0,rough,nv)*so*open;
+      if (hot>.02) { float n2=texture2D(uTex,vUv*9.+vec2(uTime*.021,-uTime*.05)).b; c=mix(c,lava(clamp(hot*(.35+n2*.95),0.,1.)),smoothstep(.02,.30,hot)); }
+    #endif
+    #ifndef BED
+      { float lap=.035*sin(uTime*1.1+vW.x*.9+vW.z*.7)+.02*sin(uTime*1.7-vW.x*1.7+vW.z*2.3), h=vW.y-uSea-lap;
+        c*=mix(1.,.62,smoothstep(.22,.0,h)*step(0.,h)); float fn=texture2D(uWat,vW.xz*.9+vW.y*.7+uTime*.03).a;
+        c=mix(c,vec3(.80,.86,.86)*(uSunC*uSunK*.5*vis+irr),smoothstep(.055,.0,abs(h-.01))*smoothstep(.25,.6,fn)*.85); }
+    #endif
+    c=undersea(c,vW,V);
+    if (uEncode>.5) c=toSRGB(tonemap(c)); else c=clamp(c,0.,60.);
+    gl_FragColor=vec4(c,1.);
+  }`;
+// the sea's surface: mirror of the sky by Fresnel, the sun's glitter, clear enough to see the bottom near the plate
+const SEA_VERT = /* glsl */`varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const SEA_FRAG = /* glsl */`
+  precision highp float;
+  uniform samplerCube uEnv; uniform sampler2D uWat; uniform vec3 uSun,uSunC; uniform float uTime,uSunK,uEncode;
+  varying vec3 vW;
+  ${COMMON} ${LIGHT}
+  void main(){
+    vec3 E=cameraPosition-vW; float dist=length(E); vec3 V=E/dist; vec2 p=vW.xz;
+    vec2 a=texture2D(uWat,p*.10+uTime*vec2(.011,.006)).rg-.5, b=texture2D(uWat,p*.31+uTime*vec2(-.019,.015)).rg-.5, c0=texture2D(uWat,p*.021+uTime*vec2(.004,-.003)).rg-.5;
+    float near=1./(1.+dist*.03); vec2 g=a*mix(.40,1.1,near)+b*.8*near*near+c0*1.1; vec3 N=normalize(vec3(-g.x,1.,-g.y));
+    // a ruffled sea never mirrors the horizon whole: the facets that face you are steeper than the plane, and what they show is higher in the sky
+    float nv=max(dot(N,V),.001), nf=max(nv,.17+.11*(1.-near)), F=.02+.98*pow(1.-nf,5.);
+    vec3 R=reflect(-V,N); R.y=abs(R.y)+.12+.26*(1.-near); R=normalize(R);
+    vec3 c=textureLod(uEnv,R,2.2+2.6*(1.-near)).rgb*F;
+    float rough=.035+.085*(1.-near), nl=max(dot(N,uSun),0.); c+=uSunC*uSunK*min(sunSpec(N,V,uSun,rough,nl,nv),40.)*nl*F;
+    float deep=smoothstep(22.,55.,length(p)), face=clamp(dot(g,V.xz)*2.+.5,0.,1.);                       // past the shelf the bottom is out of sight
+    c+=mix(vec3(.004,.040,.090),vec3(.006,.075,.115),face)*(1.-F)*deep;                                  // light comes back through the faces of waves turned toward you
+    float edge=1.-smoothstep(300.,440.,dist), al=mix(F,1.,deep)*edge;
+    gl_FragColor=vec4(toSRGB(tonemap(c))*edge,al);
+  }`;
+const SKY_VERT = /* glsl */`varying vec3 vD; void main(){ vD=position; gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww; }`;
+const SKY_FRAG = /* glsl */`precision highp float; uniform samplerCube uSky; varying vec3 vD; void main(){ gl_FragColor=vec4(textureCube(uSky,vD).rgb,1.); }`;
+
 const POT_VERT = /* glsl */`
   uniform mat4 uShadowM;
   varying vec2 vUv; varying vec3 vW; varying vec3 vS; varying vec4 vI; varying vec3 vM0; varying vec3 vM1; varying vec3 vM2; varying vec3 vG;
@@ -59,8 +142,8 @@ const POT_VERT = /* glsl */`
   }`;
 const POT_FRAG = /* glsl */`
   precision highp float; precision highp sampler2DShadow;
-  uniform sampler2D uC,uN,uM,uTex; uniform samplerCube uEnv; uniform sampler2DShadow uShadow;
-  uniform vec3 uSun,uSunC; uniform float uTime,uEncode,uPulse,uEnvLod,uIrrLod,uSunK;
+  uniform sampler2D uC,uN,uM,uTex,uFloorL; uniform samplerCube uEnv; uniform sampler2DShadow uShadow;
+  uniform vec3 uSun,uSunC; uniform float uTime,uEncode,uPulse,uEnvLod,uIrrLod,uSunK,uFloorK;
   varying vec2 vUv; varying vec3 vW; varying vec3 vS; varying vec4 vI; varying vec3 vM0; varying vec3 vM1; varying vec3 vM2; varying vec3 vG;
   ${COMMON} ${LIGHT}
   void main(){
@@ -84,6 +167,7 @@ const POT_FRAG = /* glsl */`
     float sh=1.; vec3 s=vS;
     if (all(greaterThan(s,vec3(.002)))&&all(lessThan(s,vec3(.998)))) { const float o=.00055;
       sh=(texture(uShadow,vec3(s.xy+vec2(-o,-o),s.z))+texture(uShadow,vec3(s.xy+vec2(o,-o),s.z))+texture(uShadow,vec3(s.xy+vec2(-o,o),s.z))+texture(uShadow,vec3(s.xy+vec2(o,o),s.z)))*.25; }
+    if (uFloorK>0.) { vec3 q=vW-uSun*(vW.y/uSun.y); if (dot(q.xz,q.xz)<61.) sh=min(sh,texture2D(uFloorL,q.xz*uFloorK+.5).a); }   // shade thrown by the scenery: read where this point's shadow would land on the floor
     vec3 sun=uSunC*uSunK*sh;
     vec3 irr=textureLod(uEnv,N,uIrrLod).rgb;
     vec3 F0=mix(vec3(.04),alb,metal);
@@ -94,7 +178,7 @@ const POT_FRAG = /* glsl */`
 
     // ---- fire: the molten core, cracks that open with damage, the blaze before an attack
     float n2=texture2D(uTex,uv*3.1+vec2(uTime*.021,-uTime*.05)).b;
-    if (hot>.02) { float k=clamp(hot*(.35+n2*.95),0.,1.); c=mix(c,lava(k),smoothstep(.02,.30,hot)); }
+    if (hot>.02) { float k=clamp(hot*(.72+n2*.42),0.,1.); c=mix(c,lava(k),smoothstep(.02,.30,hot)); }      // the bake draws the fire; the noise only makes it breathe
     #ifdef SKINS
       if (sk>.5&&sk<1.5) c+=vec3(.10,.38,1.5)*pow(1.-nv,2.2)*skinM;
       if (sk>1.5&&sk<2.5) { float b=.5+.5*sin(uTime*9.); c+=vec3(1.8,.22,.02)*(pow(1.-nv,2.)*(.5+.8*b))*skinM; }
@@ -109,7 +193,17 @@ const POT_FRAG = /* glsl */`
     gl_FragColor=vec4(c,1.);
   }`;
 
-export const AU = { uEnvLod: { value: 6.5 }, uIrrLod: { value: 7. }, uSunK: { value: .42 } };
+export const AU = { uEnvLod: { value: 6.5 }, uIrrLod: { value: 7. }, uSunK: { value: .42 }, uSea: { value: -999 }, uWat: { value: null }, uFloorL: { value: null }, uFloorK: { value: 0 } };
+// level i lights its creatures from a baked probe (art places) or from the cube the old renderer photographs
+export function probe(o) { const baked = !!o.env; AU.uEnvLod.value = baked ? 5 : 6.5; AU.uIrrLod.value = baked ? 6 : 7; AU.uFloorL.value = o.floorL || null; AU.uFloorK.value = o.floorK || 0; }
+export function setMat(set, light, defines = {}) {
+  return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uC: { value: set?.c }, uN: { value: set?.n }, uM: { value: set?.m }, uL: { value: light } }, vertexShader: SET_VERT, fragmentShader: SET_FRAG, defines });
+}
+export function seaMat() { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, transparent: true, depthWrite: false, premultipliedAlpha: true }); }
+// the far shore: a photograph of the modelled island (art/harbour/band.py), premultiplied, hung on a wall that follows the shoreline
+export function bandMat(tex) { return new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex } }, vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `precision highp float; uniform sampler2D uMap; varying vec2 vUv; void main(){ gl_FragColor=texture2D(uMap,vUv); }`, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthWrite: false }); }
+export function skyCubeMat(tex) { return new THREE.ShaderMaterial({ uniforms: { uSky: { value: tex } }, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false }); }
 // set: textures from loadSet. skins: creatures that can be glazed, dipped or dusted.
 export function potMat(set, { skins = true, extra = {} } = {}) {
   return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uC: { value: set.c }, uN: { value: set.n }, uM: { value: set.m }, uTint: { value: new THREE.Vector4() } }, vertexShader: POT_VERT, fragmentShader: POT_FRAG, defines: skins ? { SKINS: 1 } : {}, ...extra });
