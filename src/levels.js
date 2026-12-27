@@ -8,7 +8,7 @@ import { STAGE } from './stage.js';
 const G1 = { glaze: 1 }, PW = { powder: 1 }, S = { size: .62 }, BL = { blade: 1 }, SB = { size: .62, blade: 1 }, BOMB = 'Shoot a bomb in the air and it flies back';
 export const LEVELS = [
   { id: 'harbour', name: 'THE HARBOUR', track: 'harbour', waves: [
-    { name: 'GREENWARE', tip: 'Shoot whatever glows before it bites', list: [['crab', 0, -.2], ['crab', 1.4, .4], ['crab', 3.6, -.7], ['hound', 6, -1], ['crab', 8, .5], ['crab', 8.5, -.6], ['hound', 10.5, 1]] },
+    { name: 'GREENWARE', tip: 'Shoot whatever glows before it bites', solo: 1, list: [['crab', 0, -.2], ['crab', 2.2, .4], ['crab', 4.6, -.7], ['hound', 7.5, -1], ['crab', 10, .5], ['crab', 10.8, -.6], ['hound', 13.5, 1], ['crab', 15, 0], ['crab', 16, .8]] },
     { name: 'THIEVES', tip: 'They want your gold pots. Stop them before the edge', heist: 1, solo: 1, list: [['cup', 0, -.6], ['cup', 2.5, .7], ['cup', 5, 0], ['crab', 6, .4], ['cup', 7.5, -.9], ['cup', 8.5, .9], ['hound', 10, 1], ['cup', 12, .3], ['cup', 13, -.3], ['crab', 14, -.5, PW], ['cup', 15.5, .8], ['cup', 16, -.8]] },
     { skeet: 10, name: 'PLATES!', tip: 'Smash all ten for an extra life' },
     { name: 'NESTING', tip: 'Break one and two smaller ones jump out', solo: 1, list: [['doll', 0, -.3], ['crab', 3, .6, G1], ['doll', 7, .5], ['hound', 11, -1], ['doll', 14, 0], ['crab', 16, -.6, PW]] },

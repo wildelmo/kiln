@@ -242,7 +242,7 @@ export class Game {
   // some places do not let a pot stay broken
   fallen(c, at) { if (this.level.rekindle && !c.s.boss && !c.o.reborn && !c.powder && ['crab', 'hound', 'bull'].includes(c.kind) && this.state === 'play') this.hearts.push({ p: at.clone().setY(Math.max(.7, at.y)), r: .2, t: 0, life: 4.2, kind: c.kind }); }
   bossHp() { const c = this.cs.find((c) => c.s.boss && !c.dead && c.kind !== 'grip'); return c ? (c.left ? c.left() : clamp(c.r.parts[0].hp / c.s.hp, 0, 1)) : -1; }
-  token(c) { if (this.time < this.tokT) return false; this.tokT = this.time + Math.max(.28, .74 - this.wave * .06 - this.heat * .35) / this.diff; return true; }
+  token(c) { if (this.time < this.tokT) return false; this.tokT = this.time + Math.max(.28, .74 - this.wave * .06 - this.heat * .35) / this.diff * (this.diff < 1.1 && this.player.hp <= 2 ? 1.6 : 1); return true; } // on easy and normal they hold back a little when you are nearly broken
   spawn(k, o) { const c = new Creature(this, k, { slot: this.n++, ...o }); this.cs.push(c); return c; }
   shake(s) { this.shakeV = Math.max(this.shakeV, s); this.ui.rumble?.(s); }
   heal(n) { const was = this.player.hp; this.player.hp = Math.max(was, Math.min(this.maxHp, was + n)); if (this.player.hp > was) this.audio.sting('up'); }
@@ -319,6 +319,7 @@ export class Game {
     for (const w of this.wares) { if (w.st === 'held') { if (!w.by || w.by.dead) w.st = 'home'; else w.p.copy(w.by.p).setY(w.by.p.y + .78); } else if (w.st === 'home') w.p.lerp(w.home, Math.min(1, dt * 5)); }
     this.debris.update(dt);
     this.bonus.update(dt, this.state === 'play');
+    { let n = 0, w = 0, boss = 0; for (const c of this.cs) if (!c.dead) { n++; if (c.wind > 0) w++; if (c.s.boss) boss = 1; } this.audio.act = this.state === 'play' ? Math.min(1, n * .15 + w * .25 + boss * .55 + (this.fever > 0 ? .3 : 0) + this.hurtV * .3 + this.gobs.length * .08 + this.blades.length * .15) : this.state === 'travel' ? .3 : .12; }
     this.fx.update(dt); this.shakeV = Math.max(0, this.shakeV - dt0 * 2.5); this.hurtV = Math.max(0, this.hurtV - dt0 * 1.3); return dt;
   }
   // clear the arena without a bang and go back to the opening pot

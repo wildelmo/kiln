@@ -63,14 +63,17 @@ export class AudioKit {
     this.stopped = false; if (this.ctx) { this.ctx.resume(); return; }
     const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); C.resume();
     this.master = C.createGain(); this.master.gain.value = .8; const lim = C.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12; this.master.connect(lim).connect(C.destination);
-    this.sfx = C.createGain(); this.sfx.gain.value = .85; this.sfx.connect(this.master); this.mus = C.createGain(); this.mus.gain.value = this.level(); this.mus.connect(this.master);
+    this.sfx = C.createGain(); this.sfx.gain.value = .85; this.sfx.connect(this.master); this.mus = C.createGain(); this.mus.gain.value = this.level(); this.musF = C.createBiquadFilter(); this.musF.type = 'lowpass'; this.musF.frequency.value = 900; this.musF.Q.value = .5; this.mus.connect(this.musF).connect(this.master); this.act = 0; this.e = 0;
     const s = C.createBufferSource(); s.buffer = this.noise; s.loop = true; const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; this.bed = C.createGain(); this.bed.gain.value = .045; s.connect(f).connect(this.bed).connect(this.master); s.start(); // sea, or the roar of the fire
     this.on = true; this.track(this.want); clearInterval(this.timer); this.timer = setInterval(() => this.mix(), 120);
   }
   // the browser may park the audio clock by itself; notice, and wake it
   mix() {
     const C = this.ctx; if (!this.stopped && C.state !== 'running') C.resume(); const T = this.playing; if (!T || C.state !== 'running') return;
-    const I = this.inten, t = C.currentTime, g = [I > 0 ? 1 : .75, I > 0 ? .7 : 0, Math.max(0, Math.min(1, (I - 1) * .6))]; T.g.forEach((n, i) => n.gain.setTargetAtTime(g[i], t, i === 2 ? .5 : .8));
+    // the score follows the fight: muffled and bare in a lull, opening up and adding drums as things close in
+    const a = Math.max(0, Math.min(1, this.act || 0)); this.e += (a - this.e) * (a > this.e ? .22 : .045); const e = this.e, I = this.inten, t = C.currentTime, up = Math.max(0, Math.min(1, (e - .12) / .4));
+    this.musF.frequency.setTargetAtTime(650 * Math.pow(2, e * 4.9), t, .25);
+    const g = [I > 0 ? 1 : .75, I > 0 ? .18 + .52 * up : 0, Math.max(0, Math.min(1, (I - 1) * .6)) * (.25 + .75 * e)]; T.g.forEach((n, i) => n.gain.setTargetAtTime(g[i], t, i === 2 ? .35 : .5));
   }
   async track(name) {
     this.want = name; if (!this.on || this.playing?.name === name) return; const C = this.ctx;
