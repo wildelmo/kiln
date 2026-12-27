@@ -67,25 +67,25 @@ BRAINS.phoenix = {
 // ---------------------------------------------------------------- the maker
 const HEART = new THREE.Vector3(0, .5, .6);
 BRAINS.marble = {
-  boot(g) { this.need = 6; this.r.parts.forEach((q) => { q.max = q.hp; if (q.d.name === 'body') { q.d.c.set(0, .05, 0); q.d.h.set(1.25, 1.35, .75); } }); this.p.set(2, -36, -19); this.phase = 1; this.base = -9.2; this.z = -16.5; this.arm = [-.1, 0, -.1, -.2]; this.go('wake'); g.audio.growl(A.set(0, 0, -14), 2.8); g.shake(1); g.level.wake?.(); },
+  boot(g) { this.need = 8; this.r.parts.forEach((q) => { if (q.d.name === 'body') { q.hp *= 1.3; q.d.c.set(0, .05, 0); q.d.h.set(1.25, 1.35, .75); } q.max = q.hp; }); this.p.set(2, -36, -19); this.phase = 1; this.base = -9.2; this.z = -16.5; this.arm = [-.1, 0, -.1, -.2]; this.go('wake'); g.audio.growl(A.set(0, 0, -14), 2.8); g.shake(1); g.level.wake?.(); },
   left() { const b = this.B.body; return Math.max(0, b.hp / b.max); },
   maw(out) { return out.set(.27, 1.08, .5).applyMatrix4(this.B.head.o.matrixWorld); },
   heart(out) { return out.copy(HEART).applyMatrix4(this.B.body.o.matrixWorld); },
   glow(q) { const n = q.d.name; if (this.phase === 3 && n === 'body') return .25; return this.wind ? (this.st === 'raise' ? (/fore|hand/.test(n) ? this.wind : 0) : n === 'head' ? this.wind * .8 : 0) : 0; },
   weak() { return this.st === 'raise' ? this.B.foreL : this.st === 'puff' ? this.B.head : this.B.body; },
-  guard(q, k, pt) { if (this.st === 'wake' || this.st === 'scoop' || this.st === 'fallen') return 0; if (q !== this.B.body) return k * (q.d.name === 'head' ? .7 : 1); return pt.distanceTo(this.heart(A)) < 3.4 ? k * (this.phase === 3 ? 2.8 : 1) : k * .12; },
+  guard(q, k, pt) { if (this.st === 'wake' || this.st === 'scoop' || this.st === 'fallen') return 0; if (q !== this.B.body) return k * (q.d.name === 'head' ? .7 : 1); return pt.distanceTo(this.heart(A)) < 3.4 ? k * (this.phase === 3 ? (this.st === 'puff' || this.st === 'spew' ? 1.2 : 2.0) : 1) : k * .12; },
   shed(q, dir) { const g = this.g, b = this.B.body; q.hp = q.max * .7; q.dmg = 1; b.hp -= 9; A.copy(q.d.c).applyMatrix4(q.o.matrixWorld); g.fx.burst(A, 24, 5, .06); g.audio.shatter(A, 2.4); g.score(300, A, true); if (this.st === 'raise' || this.st === 'puff') this.interrupt(); if (b.hp <= 0) this.die(false, dir); },
   marble(dt, g, h) {
     const sway = (k) => { this.p.x += (Math.sin(this.t * .45) * 1.6 - this.p.x) * Math.min(1, dt * k); this.p.y += (this.base + Math.sin(this.t * .8) * .18 - this.p.y) * Math.min(1, dt * k); this.p.z += (this.z - this.p.z) * Math.min(1, dt * k); this.face(h, dt * 1.5); }, b = this.B.body;
     if (this.st === 'wake') { const k = ss(0, 4.2, this.tt); this.p.set(lerp(2, 0, k), lerp(-36, this.base, k), lerp(-19, this.z, k)); this.face(h, 1); if (Math.random() < dt * 14) g.fx.puff(A.set(this.p.x + rnd(-6, 6), -1, -11 + rnd(-2, 1)), 2, 2.4); if (Math.random() < dt * 3) { g.shake(.4); g.audio.step(A.set(rnd(-5, 5), 0, -10), 3); } if (this.tt > 4.6) { g.audio.growl(this.p, 2.8); g.shake(1); this.go('idle'); } }
     else if (this.st === 'idle') {
       sway(1.6); if (this.phase === 1 && b.hp < b.max * .65) { this.go('scoop'); this.wind = 0; g.shake(1.2); g.audio.growl(this.p, 2.8); g.audio.boom(this.p); g.ui.banner('HE HAS YOU', 'Shoot his fingers off before he squeezes', 3.4); STAGE.stop = 1; g.heal(2); this.grip = g.spawn('grip', { skin: 0 }); this.grip.maker = this; return; }
-      if (this.tt > [0, 1.1, 1.9, .7][this.phase]) { this.n = (this.n || 0) + 1; if (this.phase === 1 && this.n % 2) { this.go('raise'); this.windup(2.5, 70); g.audio.growl(this.p, 2.2); } else if (this.n % 4 === 0 && g.alive() < 3) { this.go('call'); this.k = 0; } else { this.go('puff'); this.windup(1.4, 180); } }
+      if (this.tt > [0, .9, 1.2, .5][this.phase]) { this.n = (this.n || 0) + 1; if (this.phase === 1 && this.n % 2) { this.go('raise'); this.windup(2.5, 70); g.audio.growl(this.p, 2.2); } else if (this.n % 4 === 0 && g.alive() < 3) { this.go('call'); this.k = 0; } else { this.go('puff'); this.windup(1.4, 180); } }
     }
     else if (this.st === 'raise') { sway(1); if (this.wind >= 1) this.go('slam'); }
     else if (this.st === 'slam') { if (this.tt > .26 && !this.hitd) { this.hitd = 1; this.wind = 0; A.set(-1, .1, -4.5); g.audio.boom(A); g.shake(1.4); g.wave3(A); for (let i = 0; i < 14; i++) g.fx.puff(B.set(A.x + rnd(-1.6, 1.6), .2, A.z + rnd(-1.6, 1.6)), 1, 1.2); } if (this.tt > 1.3) { this.hitd = 0; this.go('idle'); } }
     else if (this.st === 'puff') { sway(1); if (this.wind >= 1) { this.wind = 0; this.k = 0; this.go('spew'); } }
-    else if (this.st === 'spew') { sway(1); const n = this.phase + 3; if (this.tt > this.k * .3) { this.k++; g.gob(this.maw(new THREE.Vector3()), 1.3, 1.5, (this.k >> 1) * (this.k % 2 ? 1 : -1) * 2.8); g.audio.spit(this.p); } if (this.k >= n) this.go('idle'); }
+    else if (this.st === 'spew') { sway(1); const n = this.phase + 3; if (this.tt > this.k * (this.phase === 3 ? .24 : .3)) { this.k++; g.gob(this.maw(new THREE.Vector3()), 1.3, 1.5, (this.k >> 1) * (this.k % 2 ? 1 : -1) * 2.8); g.audio.spit(this.p); } if (this.k >= n) { if (this.phase > 1 && g.diff > .9) g.blade(this.maw(new THREE.Vector3()), Math.random() < .5 ? 'duck' : 'side', Math.random() < .5 ? 1 : -1); this.go('idle'); } }
     else if (this.st === 'call') { sway(1); if (this.tt > this.k * .5) { this.k++; const s = g.spawn('swift', { a: .5 }); s.p.copy(A.set(.06, -.5, 0).applyMatrix4(this.B.stump.o.matrixWorld)); s.v.set(rnd(1, 4), 4, 5); g.fx.burst(s.p, 14, 4, .05); g.audio.spit(s.p); } if (this.k >= (this.phase === 3 ? 2 : 3)) this.go('idle'); }
     else if (this.st === 'scoop') { this.base = -16.5; this.z = -15; sway(1.1); if (this.tt > 5) { this.phase = 2; this.go('idle'); } }
     else if (this.st === 'fallen') { this.base = -11.2; this.z = -14.5; sway(1.4); if (this.tt > 3.5) { this.phase = 3; g.ui.banner('HIS HEART', 'It is open. Give it everything', 3); this.go('idle'); } }
