@@ -67,7 +67,14 @@ export class Panel {
   constructor(scene, w, h, res = 256, order = 30) { this.c = document.createElement('canvas'); this.c.width = Math.round(w * res); this.c.height = Math.round(h * res); this.g = this.c.getContext('2d'); this.t = new THREE.CanvasTexture(this.c); this.t.generateMipmaps = true; this.t.minFilter = THREE.LinearMipmapLinearFilter; this.t.anisotropy = 4; this.m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); this.t.colorSpace = THREE.SRGBColorSpace; this.m.renderOrder = order; scene.add(this.m); this.key = ''; }
   draw(key, f) { if (key === this.key) return; this.key = key; this.g.clearRect(0, 0, this.c.width, this.c.height); f(this.g, this.c.width, this.c.height); this.t.needsUpdate = true; }
 }
-export function text(g, s, x, y, size, { fill = CRM, line = INK, lw = .24, align = 'center', max } = {}) { g.font = `${size}px Bowlby, "Arial Black", sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round'; if (max) { const w = g.measureText(s).width; if (w > max) { size *= max / w; g.font = `${size}px Bowlby, "Arial Black", sans-serif`; } } if (line) { g.strokeStyle = line; g.lineWidth = size * lw; g.strokeText(s, x, y); } g.fillStyle = fill; g.fillText(s, x, y); }
+export const DARK = '#0b1024', SLATE = 'rgba(11,16,36,.80)', RULE = '#c9a55a';
+// two faces: carved capitals for names of things, a narrow sans for everything you read at a glance
+const FACE = { title: (z) => `700 ${z}px Cinzel, Georgia, serif`, ui: (z) => `600 ${z}px "Barlow Condensed", "Arial Narrow", sans-serif` };
+export function text(g, s, x, y, size, { fill = CRM, line = DARK, lw = .09, align = 'center', max, face = 'ui' } = {}) {
+  const f = FACE[face]; if (face === 'ui') size *= 1.16; g.font = f(size); g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round'; if (max) { const w = g.measureText(s).width; if (w > max) { size *= max / w; g.font = f(size); } }
+  if (line) { g.save(); g.shadowColor = 'rgba(4,7,20,.9)'; g.shadowBlur = size * .22; g.shadowOffsetY = size * .04; g.strokeStyle = line; g.lineWidth = size * Math.min(lw, .09); g.strokeText(s, x, y); g.fillStyle = fill; g.fillText(s, x, y); g.restore(); }
+  g.fillStyle = fill; g.fillText(s, x, y);
+}
 export class Popups {
   constructor(scene) { this.p = Array.from({ length: 10 }, () => { const p = new Panel(scene, .9, .3, 256, 31); p.m.visible = false; p.t0 = 9; return p; }); this.i = 0; }
   add(pos, s, col = CRM, size = 1) { const p = this.p[this.i++ % 10]; p.draw(s + col, (g, w, h) => text(g, s, w / 2, h / 2, h * .52, { fill: col, max: w * .92 })); p.m.position.copy(pos); p.t0 = 0; p.size = size; p.m.visible = true; }

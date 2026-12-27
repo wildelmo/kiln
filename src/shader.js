@@ -124,15 +124,18 @@ const FRAG = /* glsl */`
     #ifdef POTS
       if (sk>.5&&sk<1.5) { chip=0.; grime=0.; }
     #endif
-    #ifndef POTS
+    float patchy = 1.;
+    #ifdef POTS
+      patchy = texture2D(uTex, vUv*.9+.37).b;
+    #else
     { // weather: big soft patches of age, soot in the hollows, glaze gone deep and uneven
-      vec4 bt = texture2D(uTex, vW.xz*.031+vW.y*.023); float big = bt.b, big2 = .30+bt.r*2.2;
+      vec4 bt = texture2D(uTex, vW.xz*.031+vW.y*.023); float big = bt.b, big2 = bt.g*.5+bt.b*.5;
       body = mix(body, body*vec3(.80,.74,.64)*(.50+.75*big), uLook);
       body = mix(body, body*vec3(.62,.60,.52), uLook*smoothstep(.52,.36,big2));
       glz = mix(glz, (mix(vec3(dot(glz,vec3(.3,.5,.2))),glz,.75)*vec3(.50,.58,.66)+vec3(.0,.004,.014))*(.40+.8*big), uLook);
       float run = (1.-glaze)*smoothstep(-1.4,0.,g)*smoothstep(.35,.7,texture2D(uTex,vec2(vUv.x*2.3,vUv.y*.07)).b);
       body = mix(body, body*vec3(.50,.58,.78), uLook*run*.7);                    // pigment washed down below the glaze line
-      grime = mix(grime, min(1.,grime*1.6+.15), uLook);
+      grime = mix(grime, min(1.,grime*1.6+.15), uLook); patchy = big;
     }
     #endif
     vec3 col = mix(body*mix(vec3(1.),vec3(.80,.68,.52),grime*.8), glz*(1.-.45*pool)*mix(.75,1.3,t.b), glaze);
@@ -152,7 +155,7 @@ const FRAG = /* glsl */`
     // ---- kintsugi
     float seam = 1.-smoothstep(.045,.075,t.r+(1.-vC.y)*.10+(t.b-.5)*.05);
     #ifndef FLOOR
-      gold = seam*step(.02,vC.y);
+      gold = seam*step(.02,vC.y)*mix(1., smoothstep(.44,.58,patchy), uLook);   // mends come in patches, not as a net
     #endif
     col = mix(col, vec3(1.,.62,.20), gold); metal = mix(metal,1.,gold); rough = mix(rough,.26,gold);
     #ifndef FLOOR
@@ -209,23 +212,24 @@ const FRAG = /* glsl */`
     float n2 = texture2D(uTex, vUv*1.7+vec2(uTime*.021,-uTime*.05)).b;
     float cell = texture2D(uTex, vUv*1.3+vec2(-uTime*.012,uTime*.018)).r;
     if (hot>.004){
-      float k = clamp(hot*(.20+n2*.98)+smoothstep(.10,.0,cell)*.35*hot - (1.-hot)*.25 ,0.,1.);
+      float k = clamp(hot*(.20+n2*.98)+smoothstep(.10,.0,cell)*.35*hot*mix(1.,smoothstep(.40,.66,patchy*.5+n2*.5)*1.5,uLook) - (1.-hot)*.25 ,0.,1.);
       c = mix(c, lava(k), smoothstep(.0,.35,hot));
     }
     #ifdef POTS
       if (sk>.5&&sk<1.5) c += vec3(.10,.38,1.5)*pow(1.-nv,2.2);                                  // blue shell: a cold rim you can read at a glance
       if (sk>1.5&&sk<2.5) { float b=.5+.5*sin(uTime*9.); c += vec3(1.8,.22,.02)*(pow(1.-nv,2.)*(.5+.8*b)); }   // powder: a nervous red one
       if (sk>3.5&&sk<4.5) { float cr=1.-smoothstep(.03,.10,t.r); c=mix(c,lava(.52+.42*n2),cr*(.65+.35*n2)); c+=vec3(1.9,.50,.07)*pow(1.-nv,2.4); }  // fired black: lit from inside
-      c += gold*vec3(.42,.21,.05)*(1.-step(3.5,sk)); // mends keep a little light of their own, so they still read in shade
+      c += gold*vec3(.42,.21,.05)*(1.-step(3.5,sk))*mix(1.,.35,uLook);
+      c += uLook*col*(1.-metal)*uAmbHi*pow(1.-nv,2.2)*.55*(.4+.6*ao);                       // sky on the turning edge, so a shape in shade keeps its form // mends keep a little light of their own, so they still read in shade
       // damage opens glowing cracks across the glaze
       float dm=vI.x;
       if (dm>.01){
         float cr = 1.-smoothstep(.012+.05*dm,.03+.10*dm,t.r);
-        cr *= smoothstep(.62-dm*.75,.80-dm*.75,texture2D(uTex,vUv*.37+.21).b);
+        { float dk=mix(.75,.40,uLook); cr *= smoothstep(.62-dm*dk,.80-dm*dk,texture2D(uTex,vUv*.37+.21).b); }
         c = mix(c, lava(.55+.4*n2), clamp(cr*1.4,0.,1.));
       }
 { // about to attack: the crackle blazes and the silhouette burns, the glaze itself darkens
-        float wide=1.-smoothstep(.10,.30,t.r), rim=pow(1.-nv,1.4), q=smoothstep(.34,.52,vI.z*(wide+rim*.8)*(.88+.12*uPulse));
+        float wide=(1.-smoothstep(.10,.30,t.r))*mix(1.,smoothstep(.38,.62,patchy)*1.15,uLook), rim=pow(1.-nv,1.4), q=smoothstep(.34,.52,vI.z*(wide+rim*.8)*(.88+.12*uPulse));
         c = mix(c*(1.-.45*vI.z), lava(.56+.30*n2+.10*uPulse), q);
       }
       c = mix(c, vec3(5.,3.6,2.2), vI.y*.7);

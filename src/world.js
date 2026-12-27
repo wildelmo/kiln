@@ -11,7 +11,11 @@ const CREAM = '#e9e0cc', COBALT = '#0f2fa6', ROCK = '#8d8271';
 export function cup(g, x, y, z, r, h, seed, { drip = h * .35, flare = .16, seg = 56, rim = 1, glaze = COBALT, top = '#7f9a4a' } = {}) {
   // a terrace built like a giant thick-walled cup, broken and settled into the hill
   const R = rng(seed), p1 = R() * 6, p2 = R() * 6, k1 = 3 + (R() * 3 | 0), chips = Array.from({ length: 7 }, () => [R() * TAU, .08 + R() * .16, .03 + R() * .10]);
-  const wob = (a) => 1 + .045 * Math.sin(a * k1 + p1) + .02 * Math.sin(a * 11 + p2);
+  const Q = rng(seed + 77), k2 = 4 + (Q() * 4 | 0), p3 = Q() * 6, bites = Array.from({ length: 5 + (Q() * 4 | 0) }, () => [Q() * TAU, .10 + Q() * .16, .10 + Q() * .22]);
+  // a thrown wall is never a clean drum: slumped panels, a fine tremor, and bites out of the rim
+  const wob = (a, yy) => { let w = 1 + .045 * Math.sin(a * k1 + p1) + .02 * Math.sin(a * 11 + p2); if (yy === undefined) return w; const tt = Math.max(0, Math.min(1.1, yy / h));
+    w += .034 * (Math.abs(Math.sin(a * k2 + p3 + tt * 1.4)) - .6) * (1 - tt * .4) + .010 * Math.sin(a * 23 + tt * 9 + p1);
+    for (const c of bites) { const d = Math.abs(Math.atan2(Math.sin(a - c[0]), Math.cos(a - c[0]))); if (d < c[1]) w -= .055 * (1 - d / c[1]) * ss(1 - c[2], 1, tt); } return w; };
   g.mat({ body: CREAM, glaze, rough: .38, uvs: .11 }).at(x, y, z);
   const lip = Math.min(1.6, h * .07);
   g.lathe([[r * (1 - flare), 0], [r * (1 - flare * .8), h * .2], [r * (1 - flare * .45), h * .5], [r * (1 - flare * .15), h * .8], [r, h - lip * 1.5], [r * 1.012 + lip * .3, h - lip], [r * 1.012 + lip * .3, h], [r * 1.0, h + lip * .25], [r * .965, h], [r * .95, h - lip * .5]], {
@@ -31,7 +35,7 @@ export function cypress(g, x, y, z, h, s) { g.mat({ body: '#3b5c30', rough: .9, 
 export function bush(g, x, y, z, r, s) { g.mat({ body: s % 2 ? '#3f5f26' : '#56752c', rough: .95, uvs: .8 }).at(x, y, z).ball(r, { seg: 9, rows: 6, sy: .75, wob: (a, yy) => 1 + .22 * Math.sin(a * 3 + s + yy * 4), ao: (a, yy) => lerp(.4, 1, yy / r * .5 + .5) }).end(); }
 export function rock(g, x, y, z, r, h, seed, crock) { // faceted crag: every quad keeps its own normal
   const R = rng(seed), P = [], S = 9, V = 7, lean = [(R() - .5) * .5, (R() - .5) * .5];
-  for (let j = 0; j <= V; j++) { const t = j / V, tw = R() * .25; for (let i = 0; i < S; i++) { const a = (i + tw + (R() - .5) * .5) / S * TAU, rr = r * (1.05 - Math.pow(t, 1.5)) * (.72 + R() * .55); P.push([Math.cos(a) * rr + lean[0] * h * t, h * (t * 1.15 - .15 + (R() - .5) * .10 * (j < V ? 1 : 0)), Math.sin(a) * rr + lean[1] * h * t]); } }
+  for (let j = 0; j <= V; j++) { const t = j / V, tw = R() * .25; for (let i = 0; i < S; i++) { const a = (i + tw + (R() - .5) * .5) / S * TAU, rr = r * (1.05 - Math.pow(t, 1.5)) * (.72 + R() * .55) * (j % 2 ? 1.12 : .86); P.push([Math.cos(a) * rr + lean[0] * h * t, h * (t * 1.15 - .15 + (R() - .5) * .10 * (j < V ? 1 : 0)), Math.sin(a) * rr + lean[1] * h * t]); } }
   g.mat(crock ? { body: CREAM, glaze: COBALT, rough: .3, uvs: .3, gold: .25 } : { body: ROCK, rough: .9, uvs: .3 }).at(x, y, z);
   for (let j = 0; j < V; j++) for (let i = 0; i < S; i++) { const a = P[j * S + i], b = P[j * S + (i + 1) % S], c = P[(j + 1) * S + i], d = P[(j + 1) * S + (i + 1) % S]; g.grid(1, 1, (u, v) => (v < .5 ? (u < .5 ? b : a) : (u < .5 ? d : c)), { uv: (u, v, p) => [(p[0] + p[2]) * .3, p[1] * .3], attr: (u, v, p) => (crock ? { ao: lerp(.55, 1, ss(-h * .1, h * .6, p[1])), d: Math.sin(p[1] * 1.9 + p[0] * 1.1 + seed * 2.3) * 5 - 1 } : { ao: lerp(.55, 1, ss(-h * .1, h * .6, p[1])) }) }); }
   g.end();
