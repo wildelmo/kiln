@@ -101,20 +101,36 @@ def proto(kind, i):
             for f in {f for v in r['verts'] for f in v.link_faces}: f.material_index = mi
         def ball(cx, cy, cz, rad, mi, sz=1.):
             r = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=rad, matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((1, 1, sz, 1)))
+            for f in {f for v in r['verts'] for f in v.link_faces}: f.material_index = mi; f.smooth = True
+        def arch(cx, cy, wd, ht, mi, side=False):                                                     # an arched opening on the front (or the right side)
+            if side: box(cx + .02, cy, ht / 2, .12, wd, ht, mi); r = bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=wd / 2, radius2=wd / 2, depth=.12, matrix=Matrix.Translation((cx + .02, cy, ht)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
+            else: box(cx, cy - .02, ht / 2, wd, .12, ht, mi); r = bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=wd / 2, radius2=wd / 2, depth=.12, matrix=Matrix.Translation((cx, cy - .02, ht)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
             for f in {f for v in r['verts'] for f in v.link_faces}: f.material_index = mi
+        def window(wx, fy, wz, s=1.):
+            box(wx, fy - .04, wz, .62 * s, .1, 1.05 * s, 3); box(wx - .47 * s, fy - .07, wz, .30 * s, .08, 1.05 * s, 2); box(wx + .47 * s, fy - .07, wz, .30 * s, .08, 1.05 * s, 2); box(wx, fy - .12, wz - .58 * s, .9 * s, .22, .08, 0)
         box(0, 0, hh / 2, w, d, hh, 0); box(0, 0, hh + .22, w + .3, d + .3, .44, 0)                    # walls and parapet
-        if i % 3 == 0: box(w * .5 + 1.5, .5, hh * .30, 3.0, d * .8, hh * .60, 0); box(w * .5 + 1.5, .5, hh * .60 + .15, 3.2, d * .8 + .2, .3, 0)   # a lower wing
-        if i % 3 == 1: box(-w * .3, d * .2, hh + 1.6, w * .36, d * .4, 3.2, 0); ball(-w * .3, d * .2, hh + 3.2, w * .15, 1)                          # a turret with a cap
-        if i % 2 == 0: box(0, 0, hh + .6, min(w, d) * .62, min(w, d) * .62, .5, 0); ball(0, 0, hh + .85, min(w, d) * .34, 1, 1.05)                    # dome on a drum
-        else:                                                                                           # a barrel vault
+        top = hh
+        if i % 4 in (1, 2):                                                                              # a second storey, set back, with its own terrace
+            w2, d2, h2 = w * R.uniform(.5, .7), d * R.uniform(.55, .8), R.uniform(2.6, 3.6); ox = (w - w2) / 2 * (1 if i % 2 else -1); oy = (d - d2) / 2
+            box(ox, oy, hh + h2 / 2, w2, d2, h2, 0); box(ox, oy, hh + h2 + .18, w2 + .26, d2 + .26, .36, 0); window(ox, oy - d2 / 2, hh + h2 * .55, .9); top = hh + h2; tw, td, tox, toy = w2, d2, ox, oy
+        else: tw, td, tox, toy = w, d, 0., 0.
+        if i % 3 == 0: box(w * .5 + 1.5, .5, hh * .30, 3.0, d * .8, hh * .60, 0); box(w * .5 + 1.5, .5, hh * .60 + .15, 3.2, d * .8 + .2, .3, 0); arch(w * .5 + 1.5, .5 - d * .4, 1.3, hh * .34, 3)   # a lower wing with its own door
+        if i % 5 == 3: box(-w * .3, d * .2, top + 1.6, w * .36, d * .4, 3.2, 0); ball(-w * .3, d * .2, top + 3.2, w * .15, 1)                        # a turret with a cap
+        if i % 2 == 0: box(tox, toy, top + .6, min(tw, td) * .62, min(tw, td) * .62, .5, 0); ball(tox, toy, top + .85, min(tw, td) * .34, 1, 1.05)      # dome on a drum
+        elif i % 4 == 3:                                                                                # a barrel vault
             r = bmesh.ops.create_cone(bm, segments=14, radius1=d * .42, radius2=d * .42, depth=w * .96, matrix=Matrix.Translation((0, 0, hh + .3)) @ Matrix.Rotation(math.pi / 2, 4, 'Y') @ Matrix.Diagonal((.55, 1, 1, 1)))
-        dx = R.uniform(-w * .25, w * .25); box(dx, -d / 2 - .04, 1.15, 1.15, .1, 2.3, 2); ball(dx, -d / 2 - .02, 2.3, .575, 2, 1.)                     # arched door
-        for k in range(3):
-            wx = R.uniform(-w * .4, w * .4); wz = hh * R.uniform(.55, .8); box(wx, -d / 2 - .04, wz, .5, .1, .85, 3); box(wx - .40, -d / 2 - .06, wz, .26, .08, .85, 2); box(wx + .40, -d / 2 - .06, wz, .26, .08, .85, 2)
-        for k in range(2): box(w / 2 + .04, R.uniform(-d * .3, d * .3), hh * R.uniform(.5, .8), .1, .5, .85, 3)
+        if i % 4 == 0:                                                                                  # a loggia: three dark arches along the ground floor
+            for k in (-1, 0, 1): arch(k * w * .27, -d / 2, w * .19, hh * .36, 3)
+        else: dx = R.uniform(-w * .25, w * .25); arch(dx, -d / 2, 1.2, 1.9, 2)                           # arched door
+        for k in range(3): window(R.uniform(-w * .4, w * .4), -d / 2, hh * R.uniform(.62, .8))
+        for k in range(2): wy = R.uniform(-d * .3, d * .3); wz = hh * R.uniform(.5, .8); box(w / 2 + .04, wy, wz, .1, .62, 1.05, 3); box(w / 2 + .07, wy - .47, wz, .08, .30, 1.05, 2)
         for k in range(5): box(-w / 2 - .55, -d * .5 + .5 + k * .62, .3 + k * .3, 1.1, .62, .6 + k * .6, 0)                                          # outside stair
+        cx, cy = R.uniform(-tw * .3, tw * .3) + tox, toy + td * .3                                       # the chimney is a little bottle kiln, as every chimney here is
+        r = bmesh.ops.create_cone(bm, segments=10, radius1=.42, radius2=.2, depth=1.7, matrix=Matrix.Translation((cx, cy, top + 1.0)))
+        for f in {f for v in r['verts'] for f in v.link_faces}: f.material_index = 1 if i % 3 == 1 else 0
+        box(tox - tw * .3, toy - td * .2, top + .75, .7, .7, .7, 4); box(tox + tw * .25, toy - td * .3, top + .65, .5, .5, .5, 4)   # jars drying on the roof
         o = new_obj('house%d' % i, bm)
-        for nm, col, ro in (('plaster', (.84, .82, .76), .85), ('dome', (.02, .05, .30), .12), ('door', (.03, .09, .26), .45), ('window', (.05, .065, .09), .2)):
+        for nm, col, ro in (('plaster', (.84, .82, .76), .85), ('dome', (.02, .05, .30), .12), ('door', (.03, .09, .26), .45), ('window', (.03, .04, .055), .2), ('pot', (.50, .22, .10), .8)):
             o.data.materials.append(bpy.data.materials.get(nm) or plain(nm, col, ro, .08 if nm == 'plaster' else .15, .4))
     elif kind == 'cypress':
         hh = R.uniform(7, 12); o = lathe('cyp%d' % i, [(.02, 0), (.25, .3), (hh * .09, hh * .12), (hh * .10, hh * .35), (hh * .075, hh * .65), (hh * .035, hh * .88), (.02, hh)], 12, smooth_n=20)
@@ -122,9 +138,13 @@ def proto(kind, i):
     elif kind == 'pine':
         bm = bmesh.new(); hh = R.uniform(5, 8); bmesh.ops.create_cone(bm, segments=7, radius1=.26, radius2=.16, depth=hh, matrix=Matrix.Translation((0, 0, hh / 2)) @ Matrix.Rotation(R.uniform(-.12, .12), 4, 'X'))
         for f in bm.faces: f.material_index = 1
-        for k in range(5):
-            r = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=R.uniform(1.3, 2.4), matrix=Matrix.Translation((R.uniform(-1.9, 1.9), R.uniform(-1.9, 1.9), hh + R.uniform(-.4, .7))) @ Matrix.Diagonal((1.2, 1.2, .55, 1)))
-        o = new_obj('pine%d' % i, bm); displace_noise(o, .3, .6, i + 5, 3); o.data.materials.append(foliage('pine', (.05, .11, .035), .4)); o.data.materials.append(plain('trunk', (.16, .10, .06), .9, .2))
+        for k in range(11):                                                                              # an umbrella of small clumps, not one green ball
+            a = R.uniform(0, TAU); q = math.sqrt(R.random()) * 2.6
+            r = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=R.uniform(.8, 1.5), matrix=Matrix.Translation((math.cos(a) * q, math.sin(a) * q, hh + .5 - q * q * .09 + R.uniform(-.25, .3))) @ Matrix.Diagonal((1.25, 1.25, .5, 1)))
+        for k in range(3):                                                                               # boughs
+            a = k * 2.1 + R.uniform(-.4, .4); r = bmesh.ops.create_cone(bm, segments=5, radius1=.12, radius2=.07, depth=2.4, matrix=Matrix.Translation((math.cos(a) * .9, math.sin(a) * .9, hh - .5)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(.95, 4, 'Y'))
+            for f in {f for v in r['verts'] for f in v.link_faces}: f.material_index = 1
+        o = new_obj('pine%d' % i, bm); displace_noise(o, .28, 1.1, i + 5, 3); smooth(o, math.radians(50)); o.data.materials.append(foliage('pine', (.035, .085, .03), .4)); o.data.materials.append(plain('trunk', (.16, .10, .06), .9, .2))
     else:
         o = blob('bush%d' % i, R.uniform(1.2, 2.4), 2, .3, .8, i, scale=(1.2, 1.2, .7)); smooth(o); o.data.materials.append(foliage('bush', (.08, .13, .04) if i % 2 else (.11, .13, .08), .7))
     o.location = (0, 0, -500); PROTO[key] = o; return o
@@ -144,7 +164,7 @@ def town(R, tops):
             a = R.uniform(0, TAU); q = math.sqrt(R.uniform(.12, 1.)) * r * .97; px, py = x + math.sin(a) * q, y + math.cos(a) * q
             if any(math.hypot(px - hx, py - hy) < hr * 1.03 for hx, hy, hr in hole): continue
             edge = q > r * .72; kd = R.random(); face = math.atan2(-px, py + 3.4)
-            if kd < (.42 if edge else .2): put('house', R.randrange(6), px, py, z, face + math.pi + R.uniform(-.5, .5) if False else math.atan2(px - 0, -(py + 3.4)) + math.pi + R.uniform(-.4, .4), R.uniform(.85, 1.25))
+            if kd < (.42 if edge else .2): put('house', R.randrange(10), px, py, z, face + math.pi + R.uniform(-.5, .5) if False else math.atan2(px - 0, -(py + 3.4)) + math.pi + R.uniform(-.4, .4), R.uniform(.85, 1.25))
             elif kd < .68: put('cypress', R.randrange(4), px, py, z, R.uniform(0, 6), R.uniform(.8, 1.3))
             elif kd < .82: put('pine', R.randrange(3), px, py, z, R.uniform(0, 6), R.uniform(.8, 1.3))
             else: put('bush', R.randrange(4), px, py, z, R.uniform(0, 6), R.uniform(.8, 1.6))
@@ -210,19 +230,26 @@ def build(seed=11):
     pc = catmull(bprof, 40); Lb = float(np.cumsum(np.hypot(*(pc[1:] - pc[:-1]).T))[-1]); C = TAU * 9.2
     img = paint.to_image('bottle_p', paint.strip(2048, C, [(0., Lb * .50, 'solid', 0, dict(a=.95)), (Lb * .13, Lb * .17, 'scroll', 6, dict(lw=.12, seed=5, inv=True)), (Lb * .52, .25, 'rule', 0, {}), (Lb * .56, Lb * .30, 'solid', 0, dict(a=.95)), (Lb * .60, Lb * .10, 'lappets', 16, dict(lw=.09, inv=True))], Lb, 5).density())
     b = lathe('bottle', bprof, 64, smooth_n=40, uv_scale=1 / Lb); b.data.materials.append(porcelain('bottle', img, s=6.)); vp(b, 'streak', lambda p, n: .5); vp(b, 'moss', lambda p, n: 0.); b.location = (42, 140, m3[2]); objs.append(b)
-    lv = lava_mat('lava'); bpy.ops.mesh.primitive_circle_add(vertices=24, radius=2.9, fill_type='NGON', location=(42, 140, m3[2] + 36.5)); bpy.context.object.data.materials.append(lava_mat('mouth', 8.))
+    lv = lava_mat('lava', 5.5); bpy.ops.mesh.primitive_circle_add(vertices=24, radius=2.9, fill_type='NGON', location=(42, 140, m3[2] + 36.5)); bpy.context.object.data.materials.append(lava_mat('mouth', 8.))
     # lava: out of the bottle's foot, over each rim in turn, into the sea
-    def fall(pts, w):
-        o = tube('fall', [(*p, w) for p in pts], seg=8, sub=len(pts) * 6, flat=.25); o.data.materials.append(lv); return o
-    ang = math.atan2(-(42 - 0), 140 + 3.4)        # the side that faces the player
+    tx, ty = math.cos(ang - .25), math.sin(ang - .25)                 # along the rims, across the flow
+    def fall(pts, w, off=0., wig=0.):
+        P = [(x + tx * (off + wig * math.sin(i * 1.7 + off)), y + ty * (off + wig * math.sin(i * 1.7 + off)), z, w * (1.25 if i % 4 == 1 else .8 if i % 4 == 3 else 1.)) for i, (x, y, z) in enumerate(pts)]
+        o = tube('fall', P, seg=8, sub=len(pts) * 6, flat=.25); o.data.materials.append(lv); return o
     def rim(c, k=1.0, dz=0.): x, y, z, r = c; return (x + math.sin(ang - .25) * r * 1.075 * k, y - math.cos(ang - .25) * r * 1.075 * k, z + .7 + dz)
     f = [(42 + math.sin(ang - .25) * 8.8, 140 - math.cos(ang - .25) * 8.8, m3[2] + 1.5), rim(m3, .75), rim(m3, 1.0, .2), rim(m3, 1.02, -5), (rim(m3, 1.04)[0], rim(m3, 1.04)[1], m2[2] + .4),
          rim(m2, .86), rim(m2, 1.0, .2), rim(m2, 1.02, -8), (rim(m2, 1.05)[0], rim(m2, 1.05)[1], m1[2] + .4), rim(m1, .9), rim(m1, 1.0, .2), rim(m1, 1.02, -9), (rim(m1, 1.04)[0], rim(m1, 1.04)[1], m0[2] + .4),
          rim(m0, .93), rim(m0, 1.0, .2), rim(m0, 1.015, -10), (rim(m0, 1.02)[0], rim(m0, 1.02)[1], SEA - .5)]
-    fall(f, 2.6)
+    # a river of it, braided: the main stream and two that split off lower down and find their own way over the rims
+    fall(f, 3.4); fall(f[4:], 1.9, -6.5, 1.2); fall(f[8:], 1.5, 5.6, 1.0); fall(f[12:], 1.2, -11., 1.4)
+    pool = lava_mat('pool', 5.)
+    for k, c in enumerate((f[4], f[8], f[12])):                         # where it lands on each terrace it spreads before it finds the next lip
+        bpy.ops.mesh.primitive_circle_add(vertices=20, radius=1., fill_type='NGON', location=(c[0] + tx * (-1. if k else 0.), c[1] + ty * (-1. if k else 0.), c[2] + .12)); d = bpy.context.object; d.scale = (7.5 + k * 2.5, 4.2 + k, 1); d.rotation_euler = (0, 0, ang - .25); d.data.materials.append(pool)
     # steam where it meets the sea, smoke from the mouth leaning downwind
     sx, sy = f[-1][0], f[-1][1]
     for k in range(5): c = blob('steam', 5 + k * 2.2, 3, .35, .12, k, loc=(sx + k * 3.5 + R.uniform(-2, 2), sy + R.uniform(-3, 3), SEA + 3 + k * 5.5), scale=(1.2, 1.2, 1)); c.data.materials.append(vol('steam%d' % k, (1, 1, 1), .10 / (1 + k * .5), .08))
+    for j, c in enumerate((f[4], f[8], f[12])):
+        for k in range(3): b2 = blob('steam', 2.6 + k * 1.5, 3, .35, .12, 30 + j * 3 + k, loc=(c[0] + k * 2.2 + R.uniform(-1.5, 1.5), c[1] + R.uniform(-2, 2), c[2] + 2.5 + k * 3.6), scale=(1.2, 1.2, 1)); b2.data.materials.append(vol('steamt%d_%d' % (j, k), (1, 1, 1), .085 / (1 + k * .6), .11))
     for k in range(14):
         c = blob('smoke', 2.6 + k * 2.4, 3, .45, .16, k + 20, loc=(42 + k * k * .75 + R.uniform(-2, 2), 140 + k * 4, m3[2] + 40 + k * 7.5 - k * k * .16), scale=(1.5, 1.3, .9))
         c.data.materials.append(vol('smoke%d' % k, (.42, .36, .32), .045 / (1 + k * .45), .09))

@@ -10,7 +10,7 @@ TAU = math.tau
 class Sheet:
     """A drawing surface. to_px maps surface coordinates (metres) to pixels; scale is pixels per metre (for line widths)."""
     def __init__(self, w, h, scale, to_px=None, seed=1):
-        self.inv = False; self.w, self.h, self.s = w, h, scale; self.to_px = to_px or (lambda x, y: (x * scale, y * scale)); self.R = random.Random(seed)
+        self.inv = False; self.lws = []; self.w, self.h, self.s = w, h, scale; self.to_px = to_px or (lambda x, y: (x * scale, y * scale)); self.R = random.Random(seed)
         self.wash = cairo.ImageSurface(cairo.FORMAT_A8, w, h); self.line = cairo.ImageSurface(cairo.FORMAT_A8, w, h)
         self.cw, self.cl = cairo.Context(self.wash), cairo.Context(self.line)
         for c in (self.cw, self.cl): c.set_antialias(cairo.ANTIALIAS_BEST); c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_line_cap(cairo.LINE_CAP_ROUND)
@@ -26,6 +26,7 @@ class Sheet:
 
     def out(self, pts, lw, close=False, a=1., M=None):
         """Line work of constant width lw (metres)."""
+        self.lws.append(lw)
         if self.inv: return self.reserve(pts, lw, M) if not close else self.reserve(list(pts) + [pts[0]], lw, M)
         c = self.cl; self._path(c, pts, close, M); c.set_operator(cairo.OPERATOR_OVER); c.set_source_rgba(0, 0, 0, a); c.set_line_width(max(1.2, lw * self.s)); c.stroke()
 
@@ -40,6 +41,7 @@ class Sheet:
         """One pull of the brush: swells from a fine start to full width and lifts off to a point."""
         f = (lambda p: self.to_px(*M(*p))) if M else (lambda p: self.to_px(*p)); P = np.array([f(p) for p in pts], float)
         if len(P) < 2: return
+        self.lws.append(lw * .6)
         d = np.gradient(P, axis=0); n = np.stack([-d[:, 1], d[:, 0]], 1); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9
         t = np.linspace(0, 1, len(P)); one = np.ones_like(t); wd = np.minimum(1, np.minimum((t / ends[0]) ** .7 if ends[0] else one, ((1 - t) / ends[1]) ** .6 if ends[1] else one))
         hw = np.maximum(.5, wd * lw * self.s * .5)[:, None]
@@ -52,18 +54,34 @@ class Sheet:
         if self.inv: return self.reserve([(p[0] + math.cos(k / 14 * TAU) * r, p[1] + math.sin(k / 14 * TAU) * r) for k in range(14)], None, M)
         self.fill([(p[0] + math.cos(k / 14 * TAU) * r, p[1] + math.sin(k / 14 * TAU) * r) for k in range(14)], a, M, layer)
 
-    def density(self, seed=3):
-        """Pigment density 0..1: washes vary and pool at their edges, lines sit darker on top."""
+    def density(self, seed=3, hand=1.):
+        """Pigment density 0..1, as a hand and a kiln leave it: the brush wanders off the drawing, the wash misses its outline here and
+        overruns it there, runs out as the brush empties, pools at its edges, heaps into near-black spots, and bleeds into the glaze."""
         def arr(s): return np.ndarray((self.h, s.get_stride()), np.uint8, s.get_data())[:, :self.w].astype(np.float32) / 255
-        W, L = arr(self.wash), arr(self.line); rng = np.random.default_rng(seed)
-        def cloud(cell, amp):
-            a = rng.random((max(2, self.h // cell + 2), max(2, self.w // cell + 2))).astype(np.float32)
-            return np.asarray(Image.fromarray(a).resize((self.w, self.h), Image.BICUBIC)) * amp
-        n = cloud(int(self.s * .35) + 2, .6) + cloud(int(self.s * .05) + 2, .4)
-        blur = np.asarray(Image.fromarray((W * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(max(1., self.s * .012))), np.float32) / 255
-        pool = np.clip((W - blur) * 2.2, 0, 1) * (W > .02)
-        d = W * (.62 + .55 * n) + pool * .55
-        d = np.maximum(d, L * (.86 + .22 * n))
+        W, L = arr(self.wash), arr(self.line); rng = np.random.default_rng(seed); h, w = self.h, self.w
+        u = float(np.median(self.lws)) / .014 if self.lws else 8. / self.s / .014; sc = self.s * u     # everything below is in brush widths: a jar the size of a hill was painted with a brush to match
+        def cloud(cell, amp=1.):
+            a = rng.random((max(2, h // max(1, int(cell)) + 2), max(2, w // max(1, int(cell)) + 2))).astype(np.float32)
+            return np.asarray(Image.fromarray(a).resize((w, h), Image.BICUBIC)) * amp
+        def gb(x, r): return np.asarray(Image.fromarray((np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)).filter(ImageFilter.GaussianBlur(max(.6, r))), np.float32) / 255
+        def warp(x, amp, cell):
+            """Push the drawing about by up to amp, smoothly, over cells of the given size."""
+            if amp * sc < .35: return x
+            yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); dx = (cloud(cell * sc) - .5) * 2 * amp * sc; dy = (cloud(cell * sc) - .5) * 2 * amp * sc
+            fx = np.clip(xx + dx, 0, w - 1.001); fy = np.clip(yy + dy, 0, h - 1.001); x0 = fx.astype(np.int32); y0 = fy.astype(np.int32); tx = fx - x0; ty = fy - y0
+            return (x[y0, x0] * (1 - tx) + x[y0, x0 + 1] * tx) * (1 - ty) + (x[y0 + 1, x0] * (1 - tx) + x[y0 + 1, x0 + 1] * tx) * ty
+        if hand:
+            L = warp(warp(L, .010 * hand, .22), .0035 * hand, .05)                                   # the drawing hand: slow drift and a tremor
+            W = warp(warp(W, .022 * hand, .30), .008 * hand, .07)                                     # the filling brush is bigger and looser
+        big, mid, fine = cloud(sc * .45), cloud(sc * .09), cloud(max(2., sc * .012))
+        load = np.clip(.30 + 1.05 * big + .45 * (mid - .5), .12, 1.5)                                 # full brush to dry brush
+        dry = 1 - .55 * np.clip((fine - .58) * 5, 0, 1) * np.clip(1.1 - load, 0, 1)                   # a dry brush skips over the biscuit
+        pool = np.clip((W - gb(W, sc * .014)) * 2.4, 0, 1) * (W > .02)                               # the wash gathers where the stroke ends
+        d = W * load * dry * 1.0 + pool * .55
+        d = d + np.clip((mid * .6 + fine * .4 - .60) * 6, 0, 1) * np.clip(d - .28, 0, 1) * 1.6        # heaped and piled: where it lies thick it burns to black spots
+        ln = L * np.clip(.62 + .75 * cloud(sc * .16) + .25 * (fine - .5), .3, 1.2)                     # a line starts wet and trails off
+        d = np.maximum(d, ln)
+        d = .62 * d + .26 * gb(d, sc * .004) + .22 * gb(d, sc * .016)                                 # cobalt bleeds into the glaze around it
         return np.clip(d, 0, 1)
 
 

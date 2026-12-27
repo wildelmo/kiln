@@ -16,7 +16,7 @@ m_bore = mats.simple('bore', U, base=(.02, .015, .012), rough=.95, grime=.2, wea
 m_ember = mats.lava('g_ember', U, crust=.95, scale=.03, gain=.8)
 m_brk = mats.ceramic('g_break', U, body=(.60, .52, .44), glaze_attr=None, glazed=0., rings=0., grime=.3, hot_attr=None, skin=0., speck=1., scale=K)
 def porcelain(name, img, glaze=(.80, .81, .78), **kw):
-    a = dict(body=(.58, .50, .42), glaze=glaze, paint=img, glaze_attr=None, glazed=1., hot_attr=None, rings=0., scale=K, craze=46., grime=.6, wear=.7, gold_attr='gold', skin=0., crack=5., paint_k=(5.2, 3.8, 1.5)); a.update(kw)
+    a = dict(body=(.58, .50, .42), glaze=glaze, paint=img, glaze_attr=None, glazed=1., hot_attr=None, rings=0., scale=K, craze=40., craze_cover=.15, craze_stain=.8, craze_w=.04, grime=.65, wear=.7, gold_attr='gold', skin=0., crack=5., paint_k=(5.6, 4.1, 1.6)); a.update(kw)
     return mats.ceramic(name, U, **a)
 def along(o): xf(o, rot=(-math.pi / 2, 0, 0)); apply_xf(o); return o            # a turned form stood on end -> lying along the barrel, top to the muzzle
 def ring(r, z, h, n=28, w=.0022): o = lathe('ring', [(r - .0008, z - h / 2), (r + w * .8, z - h * .42), (r + w, z), (r + w * .8, z + h * .42), (r - .0008, z + h / 2)], n); o.data.materials.append(m_brass); return o

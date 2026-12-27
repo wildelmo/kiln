@@ -13,12 +13,12 @@ m_brass = mats.simple('brass', U, base=(.78, .56, .22), rough=.30, metal=1., bum
 m_cloth = mats.simple('cloth', U, base=(.11, .13, .15), rough=.95, bump_scale=1400., bump_amt=.0004, grime=.4, wear=.2)
 img = brush.to_image('vam_p', brush.strip(1024, TAU * .043, [(.012, .012, 'solid', 0, dict(a=.8)), (.030, .0015, 'rule', 0, {}), (.036, .075, 'scroll', 2, dict(lw=.0016, seed=4)), (.116, .0015, 'rule', 0, {}),
                                                             (.122, .040, 'lappets', 9, dict(lw=.0012)), (.170, .014, 'solid', 0, dict(a=.8))], .19, seed=2).density())
-m_por = mats.ceramic('vam', U, body=(.58, .50, .42), glaze=(.80, .81, .78), paint=img, glaze_attr=None, glazed=1., hot_attr=None, rings=0., scale=.12, craze=46., grime=.6, wear=.7, gold_attr='gold', skin=0., crack=5., crack_seed=3., paint_k=(5.2, 3.8, 1.5))
+m_por = mats.ceramic('vam', U, body=(.58, .50, .42), glaze=(.80, .81, .78), paint=img, glaze_attr=None, glazed=1., hot_attr=None, rings=0., scale=.12, craze=40., craze_cover=.15, craze_stain=.8, craze_w=.04, grime=.65, wear=.7, gold_attr='gold', skin=0., crack=5., crack_seed=3., paint_k=(5.6, 4.1, 1.6))
 m_brk = mats.ceramic('vam_b', U, body=(.60, .52, .44), glaze_attr=None, glazed=0., rings=0., grime=.3, hot_attr=None, skin=0., speck=1., scale=.12)
 
 
 def hand(pose):
-    c = {'open': .22, 'grip': 1.35, 'fist': 1.25}[pose]; parts = []
+    c = {'open': .22, 'grip': 1.35, 'fist': 1.25}[pose]; parts = []; welts = []
     palm = blob('palm', 1., 3, .0, 1., 0, scale=(.0165, .052, .043), loc=(0, -.004, 0)); parts.append(palm)
     parts.append(blob('knuck', 1., 2, .0, 1., 0, scale=(.0150, .013, .046), loc=(.002, .040, 0)))
     heel = blob('heel', 1., 2, .0, 1., 0, scale=(.017, .022, .024), loc=(-.004, -.034, -.020)); parts.append(heel)
@@ -27,9 +27,12 @@ def hand(pose):
         a = c * .72 * idx; x = 0.; y = .043; pts = [(0, y - .014, z, r * 1.08)]
         for j in range(4):
             pts.append((x, y, z, r * (1.05 - j * .07))); x -= math.sin(a) * L * (.8 if j else 1); y += math.cos(a) * L * (.8 if j else 1); a += c * .75 * idx
+        for sd in (-1, 1):                                                       # the seam where the back of each finger is sewn to its side
+            wl = tube('welt', [(px, py, pz + sd * pr * .86, .0015) for (px, py, pz, pr) in pts[1:]], seg=5, sub=14); wl.data.materials.append(m_lea); welts.append(wl)
         parts.append(tube('f%d' % k, pts, seg=10, sub=18, shape=lambda a, t: 1 + .10 * math.exp(-((t - .36) / .06) ** 2) + .08 * math.exp(-((t - .64) / .05) ** 2)))                    # padded joints
     th = [(-.004, -.022, .028, .0165), (-.014, .004, .050, .0145), (-.018, .028, .066, .0128), (-.020, .048, .074, .0108)] if pose == 'open' else [(-.004, -.022, .028, .0165), (-.024, .0, .040, .0145), (-.042, .022, .038, .0128), (-.050, .036, .024, .0108)]
     parts.append(tube('thumb', th, seg=10, sub=12))
+    wl = tube('welt', [(th[0][0] + .0165 * math.cos(t) * .2 + .004, th[0][1] + .019 * math.cos(t), th[0][2] + .019 * math.sin(t), .0015) for t in np.linspace(-.6, 2.8, 12)], seg=5, sub=20); wl.data.materials.append(m_lea); welts.append(wl)   # and round the root of the thumb
     g = join(parts, 'glove'); mod(g, 'REMESH', mode='VOXEL', voxel_size=.0022); mod(g, 'SMOOTH', factor=.6, iterations=4)
     mod(g, 'DECIMATE', ratio=min(1., 2600 / max(1, tris(g)))); smooth(g); g.data.materials.append(m_lea); g.data.materials.append(m_palm)
     for p in g.data.polygons: p.material_index = 1 if p.normal.x < -.35 else 0                                                       # the side that holds things
@@ -55,7 +58,7 @@ def hand(pose):
     for p in arm.data.polygons: p.use_smooth = True
     xf(arm, rot=(math.pi / 2, 0, 0)); apply_xf(arm); xf(arm, scale=(.9, 1, 1.25)); apply_xf(arm); move(arm, (0, -.048, 0))       # forearm runs back from the wrist, taller than wide
     paint(arm, 'gold', lambda p, n: 1.)
-    o = join([g] + sh + [arm], pose); smooth(o, math.radians(50)); triangulate(o); return o
+    o = join([g] + welts + sh + [arm], pose); smooth(o, math.radians(50)); triangulate(o); return o
 
 
 objs = []
