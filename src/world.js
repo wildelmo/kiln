@@ -27,7 +27,7 @@ export function house(g, x, y, z, s, ry, dome) {
   if (dome) g.at(0, s * .9, 0).mat({ glaze: '#0c34c0', d: 9, uvs: .3 }).lathe([[s * .42, 0], [s * .42, s * .1], [s * .36, s * .3], [s * .2, s * .43], [.03, s * .48], [.03, s * .65], [0, s * .66]], { seg: 14 }).end();
   g.end();
 }
-export function cypress(g, x, y, z, h, s) { g.mat({ body: '#25401f', rough: .95, uvs: .5 }).at(x, y, z).lathe([[.02 * h, 0], [.03 * h, h * .06], [h * .12, h * .14], [h * .125, h * .35], [h * .08, h * .7], [0, h]], { seg: 9, smooth: 7, wob: (a, yy) => 1 + .2 * Math.sin(a * 4 + yy * 3 + s), ao: (a, yy) => lerp(.45, 1, yy / h) }).end(); }
+export function cypress(g, x, y, z, h, s) { g.mat({ body: '#3b5c30', rough: .9, uvs: .5 }).at(x, y, z).lathe([[.02 * h, 0], [.03 * h, h * .06], [h * .12, h * .14], [h * .125, h * .35], [h * .08, h * .7], [0, h]], { seg: 9, smooth: 7, wob: (a, yy) => 1 + .2 * Math.sin(a * 4 + yy * 3 + s), ao: (a, yy) => lerp(.45, 1, yy / h) }).end(); }
 export function bush(g, x, y, z, r, s) { g.mat({ body: s % 2 ? '#3f5f26' : '#56752c', rough: .95, uvs: .8 }).at(x, y, z).ball(r, { seg: 9, rows: 6, sy: .75, wob: (a, yy) => 1 + .22 * Math.sin(a * 3 + s + yy * 4), ao: (a, yy) => lerp(.4, 1, yy / r * .5 + .5) }).end(); }
 export function rock(g, x, y, z, r, h, seed) { // faceted crag: every quad keeps its own normal
   const R = rng(seed), P = [], S = 9, V = 7, lean = [(R() - .5) * .5, (R() - .5) * .5];
@@ -47,17 +47,30 @@ export function bottle(g, s) { // the great kiln
   g.mat({ body: '#16309a', glaze: '#0d2796', rough: .2, d: 9, uvs: .22 }).lathe([[.92, -.1], [1, .1], [1.06, .5], [1.02, 1.0], [.86, 1.42], [.56, 1.78], [.36, 2.05], [.30, 2.35], [.31, 2.62], [.40, 2.74], [.43, 2.82], [.38, 2.88], [.31, 2.84], [.26, 2.6]].map((q) => [q[0] * s, q[1] * s]), { seg: 60, smooth: 44, gold: .45, cav: { a: -.35, y: .34 * s, wa: .34, hy: .36 * s, depth: .32 }, hot: (a, y) => ss(2.80 * s, 2.9 * s, y) });
   g.mat({ hot: 1, uvs: .3 }).at(0, 2.72 * s, 0).lathe([[.32 * s, 0], [0, .02 * s]], { seg: 24 }).end();
 }
-export function giant(g) { // broken marble-white bisque figure, seated; right arm lost and mended with gold
-  g.mat({ body: '#efe9dc', glaze: COBALT, rough: .5, uvs: .35, gold: .28 });
-  const T = (pts, o = {}) => g.tube(pts, { seg: 18, sub: 18, ...o });
-  T([[0, 2, 0, 3.0], [0, 5, .1, 3.0], [0, 9, .9, 3.5], [0, 12, 1.5, 3.7], [0, 14, 1.7, 2.6]], { seg: 26, flat: .74 });
-  T([[0, 14, 1.8, 1.25], [0, 16, 2.2, 1.1]]);
-  g.at(0, 18, 2.8, .22).ball(1.9, { seg: 26, rows: 16, sy: 1.28 }).end();
-  T([[1.6, 2, .5, 1.9], [2.3, 4.0, 4, 1.75], [2.6, 6.2, 7.6, 1.35]]); T([[2.6, 6.2, 7.6, 1.4], [2.6, 3.4, 7.2, 1.25], [2.5, .4, 6.6, .75]]); T([[2.5, .3, 6, .8], [2.6, .1, 8.8, .55]]);
-  T([[-1.6, 2, .5, 1.9], [-2.6, 2.3, 4, 1.8], [-3.6, 2.2, 7.4, 1.35]]); T([[-3.6, 2.2, 7.4, 1.4], [-1.5, 1.2, 6.9, 1.2], [.6, .6, 6.4, .7]]);
-  T([[-3.4, 13.0, 1.6, 1.35], [-4.6, 9.8, 2.6, 1.15], [-4.0, 7.2, 4.6, .95]]); T([[-4.0, 7.2, 4.6, 1.0], [-1.6, 6.9, 6.7, .8], [.9, 7.0, 7.4, .6]]); g.at(1.8, 7.2, 7.5, 0, 0, -.3).ball(.85, { sy: .6 }).end();
-  T([[3.3, 13.0, 1.6, 1.4], [4.4, 11.6, 1.7, 1.2]], { cap: false });
-  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; g.mat({ body: '#efe9dc', rough: .5, uvs: .5 }).at(4.4 + Math.cos(a) * .75, 11.6 + Math.cos(a) * .6, 1.7 + Math.sin(a) * 1.05, 0, 0, -1.0).shard(.9 + (i % 3) * .5, 1.0, .35).end(); }
+export function giant(g) { // the maker asleep on his hill: kneeling, head bowed, glaze poured over his shoulders, one arm lost
+  const m = { body: '#efe9dc', glaze: '#e4dcc9', rough: .5, uvs: .8, gold: .3 }, DR = { ...m, glaze: COBALT, rough: .28 }, PI = Math.PI, S = 4.3;
+  const T = (pts, o = {}) => g.mat(m).tube(pts, { seg: 16, sub: 14, ...o });
+  const pour = (a, y) => (y - (1.0 - .62 * Math.max(0, Math.sin(a * 7 + .5)) ** 4 - .08 * Math.sin(a * 3 + 1))) * 14, cap = (a, y) => (y + .08 + .16 * Math.sin(a * 5)) * 12;
+  g.at(0, 2.75 * S, 0, 0, 0, 0, S);
+  // hips, thighs forward along the ground, shins folded back under
+  g.mat(m).at(0, -1.25, -.1).lathe([[0, -1.5], [1.0, -1.45], [1.15, -.8], [.85, -.1], [.6, .12], [0, .15]], { seg: 30, smooth: 22, squash: .8 }).end();
+  for (const s of [-1, 1]) { T([[s * .5, -1.5, .1, .52], [s * .66, -1.85, .95, .5], [s * .72, -2.2, 1.7, .46]]); g.mat(m).at(s * .72, -2.25, 1.75).ball(.5, { seg: 16, rows: 10 }).end(); T([[s * .72, -2.4, 1.6, .4], [s * .8, -2.5, .4, .36], [s * .85, -2.55, -.9, .3]]); }
+  // torso leaning forward
+  g.at(0, 0, 0, .2);
+  g.mat(DR).lathe([[0, -1.25], [.80, -1.22], [.86, -.95], [.78, -.45], [.82, 0], [1.0, .42], [1.20, .80], [1.12, 1.04], [.68, 1.22], [.38, 1.32], [.32, 1.36]], { seg: 56, smooth: 40, squash: .62, d: pour });
+  for (const s of [-1, 1]) g.mat(m).at(s * .50, .72, .40, .1, s * .35).ball(.42, { seg: 16, rows: 10, sy: .7, squash: .5 }).end();
+  // head bowed, the crack only faintly lit
+  g.at(0, 1.32, .04, .42); T([[0, -.12, -.02, .33], [0, .14, .02, .27], [0, .34, .07, .25]], { cap: false });
+  g.mat(m).at(0, .74, .12).lathe([[0, -.54], [.17, -.52], [.29, -.41], [.39, -.18], [.44, .10], [.42, .34], [.32, .52], [.16, .61], [0, .63]], { seg: 36, smooth: 30, squash: 1.04, gold: (a, y) => (Math.abs(a - .75 - Math.sin(y * 9) * .12) < .5 && y > .1 ? 1 : .1) }).end(); g.end();
+  // the arm he kept, hand resting on his knee
+  g.at(-1.24, .90, 0); g.mat(DR).ball(.46, { seg: 18, rows: 12, d: cap }); T([[0, -.05, 0, .38], [-.06, -.6, .35, .36], [-.1, -1.15, .8, .28]]); g.mat(m).at(-.1, -1.15, .8).ball(.29, { seg: 12, rows: 8 }).end(); T([[-.1, -1.15, .8, .27], [.1, -1.75, 1.25, .30], [.3, -2.35, 1.6, .22]]);
+  g.mat(m).at(.36, -2.62, 1.72, .9).ball(.38, { seg: 16, rows: 10, sy: 1.05, squash: .5 }).end(); for (let k = 0; k < 4; k++) T([[.36 + (k - 1.5) * .2, -2.75, 1.95, .11], [.36 + (k - 1.5) * .22, -3.0, 2.25, .11], [.36 + (k - 1.5) * .23, -3.3, 2.32, .09]], { seg: 8, sub: 6 }); g.end();
+  // the arm he lost
+  g.at(1.24, .90, 0); g.mat(DR).ball(.46, { seg: 18, rows: 12, d: cap }); g.mat(m).tube([[0, -.05, 0, .38], [.04, -.32, .02, .37], [.06, -.52, 0, .33]], { seg: 16, sub: 8, cap: false }); g.mat({ body: '#2a1a14', rough: .9 }).at(.06, -.44, 0).ball(.31, { seg: 10, rows: 6, sy: .3 }).end();
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; g.mat(m).at(.06 + Math.sin(a) * .31, -.52, Math.cos(a) * .31, PI, a, 0).shard(.07 + (i % 3) * .03, .17, .05).end(); } g.end();
+  // the house somebody built on his shoulder
+  g.at(-.78, 1.20, -.04, 0, .3, .10, 1.25); g.mat({ body: '#6f7d3a', rough: .95, uvs: 2 }).ball(.30, { seg: 12, rows: 6, sy: .22 }); g.mat({ body: '#fdf6e6', rough: .7, uvs: 3 }).lathe([[.11, .02], [.11, .17], [0, .18]], { seg: 12, smooth: 4 }); g.mat({ body: COBALT, rough: .2, uvs: 3 }).at(0, .17, 0).ball(.115, { seg: 12, rows: 8 }).end(); g.end();
+  g.end(); g.end();
 }
 
 export function buildWorld(scene) {

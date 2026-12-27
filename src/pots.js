@@ -161,7 +161,7 @@ species('totem', 1.45, { hp: 75, score: 4000, radius: 2.6, boss: 1, reach: 4 }, 
 species('marble', 7.5, { hp: 130, score: 12000, radius: 1.6, boss: 1, reach: 3.4 }, (part) => {
   const m = { body: '#efe9dc', glaze: '#e4dcc9', rough: .5, uvs: .8, gold: .3 }, DR = { ...m, glaze: COBALT, rough: .28 }, T = (g, p, o = {}) => g.mat(m).tube(p, { seg: 18, sub: 18, ...o });
   // glaze poured over the shoulders, running down in long drips
-  const pour = (a, y) => (y - (1.0 - .62 * Math.max(0, Math.sin(a * 7 + .5)) ** 4 - .08 * Math.sin(a * 3 + 1))) * 14;
+  const pour = (a, y) => (y - (1.02 - .95 * Math.max(0, Math.sin(a * 9 + .5)) ** 6 - .08 * Math.sin(a * 3 + 1))) * 14;
   part('body', null, [0, 1.2, 0], 130, (g) => {
     const mus = (a, y) => 1 + .04 * Math.cos(a * 2) * ss(.2, .8, y) - (Math.abs(Math.sin(a)) < .06 && Math.cos(a) > 0 && y < .35 ? .03 : 0) + (Math.cos(a) > .3 && y < .25 && y > -.7 ? .02 * Math.cos(y * 19) : 0);
     g.mat(DR).lathe([[0, -1.25], [.62, -1.22], [.72, -.95], [.60, -.45], [.68, 0], [.96, .42], [1.20, .80], [1.12, 1.04], [.68, 1.22], [.38, 1.32], [.32, 1.36]], { seg: 84, smooth: 60, squash: .58, wob: mus, d: pour, gold: (a, y) => (Math.hypot(a > PI ? a - TAU : a, (y - .52) * 1.2) < .8 ? 1 : .2), cav: { a: 0, y: .50, wa: .26, hy: .24, depth: .42 } });

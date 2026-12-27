@@ -32,6 +32,7 @@ async function boot() {
   const pose = (h, p) => h.children.forEach((c) => { if (['open', 'grip', 'fist'].includes(c.name)) c.visible = c.name === p; });
   const boltM = new THREE.InstancedMesh(new THREE.CapsuleGeometry(1, 14, 3, 8).rotateX(Math.PI / 2), lavaBallMat(), 80); boltM.frustumCulled = false; scene.add(boltM);
   const gobM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), lavaBallMat(), 24); gobM.frustumCulled = false; scene.add(gobM);
+  const gobV = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: 0xb884ff }), 8); gobV.frustumCulled = false; gobV.renderOrder = 4; scene.add(gobV);
   const ringM = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending })); ringM.visible = false; scene.add(ringM);
   const ropeM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.055, .055, 1, 7).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: 0x6b4a26 }), 12); ropeM.frustumCulled = false; scene.add(ropeM);
   // violet walls: the one thing here that cannot be shot
@@ -190,11 +191,13 @@ async function boot() {
     v2.set(0, 0, -1).applyQuaternion(xr ? q1.setFromRotationMatrix(renderer.xr.getCamera().matrixWorld) : cam.getWorldQuaternion(q1)); if (paused) { if (xr) { const h = menuHover(muzzle, aimD); laser.scale.z = h ? h.distance : 7; } else menuHover(head, v2); menuTick(head, v2); } else G.update(dt); tripTick(dt);
     // instanced shots
     let n = 0; for (const b of G.bolts) if (n < 80) { q1.setFromUnitVectors(v1.set(0, 0, 1), b.d); boltM.setMatrixAt(n++, mat.compose(b.p, q1, v2.set(b.r, b.r, b.boom ? b.r * .3 : b.r * 3))); if (Math.random() < .5) fx.glow.add({ x: b.p.x, y: b.p.y, z: b.p.z, s0: b.r * 7, s1: .01, life: .1, r: 1, gr: .5, b: .12, a: .55 }); } boltM.count = n; boltM.visible = n > 0; boltM.instanceMatrix.needsUpdate = true;
-    n = 0; for (const b of [...G.gobs, ...G.hearts]) if (n < 24) { q1.identity(); const w = Math.sin(t * 17 + n) * .12; gobM.setMatrixAt(n++, mat.compose(b.p, q1, v2.set(b.r * (1 + w), b.r * (1 - w), b.r))); } gobM.count = n; gobM.visible = n > 0; gobM.instanceMatrix.needsUpdate = true;
+    n = 0; let nv = 0; q1.identity(); for (const b of [...G.gobs, ...G.hearts]) { const w = Math.sin(t * 17 + n) * .12; if (b.violet) { if (nv < 8) gobV.setMatrixAt(nv++, mat.compose(b.p, q1, v2.set(b.r * (1 - w), b.r * (1 + w), b.r))); } else if (n < 22) gobM.setMatrixAt(n++, mat.compose(b.p, q1, v2.set(b.r * (1 + w), b.r * (1 - w), b.r))); }
+    for (const r of G.rings) if (n < 24 && r.r > .8) { const k = .2 + Math.sin(t * 22) * .03; gobM.setMatrixAt(n++, mat.compose(r.f, q1, v2.set(k, k, k))); }
+    gobM.count = n; gobM.visible = n > 0; gobM.instanceMatrix.needsUpdate = true; gobV.count = nv; gobV.visible = nv > 0; gobV.instanceMatrix.needsUpdate = true;
     n = 0; for (const [x, y, z] of G.ropes) if (n < 12) ropeM.setMatrixAt(n++, mat.compose(v1.set(x, y, z), q1.identity(), v2.set(1, 14 - y, 1))); ropeM.count = n; ropeM.visible = n > 0; ropeM.instanceMatrix.needsUpdate = true;
     bladeM.forEach((m, i) => { const b = G.blades[i]; m.visible = !!b && !paused; if (!b) return; const gr = Math.min(1, b.t * 2.5), wd = b.k === 'duck' ? 9 : 3.8, cx = b.k === 'duck' ? b.x : b.x + b.s * 1.9, ln = laneM[i], far = Math.max(.2, head.z + .4 - b.z); if (b.k === 'duck') { m.position.set(cx, b.y + .7, b.z); m.scale.set(wd * gr, 1.4, 1); } else { m.position.set(cx, 1.5, b.z); m.scale.set(wd, 3.4 * gr, 1); } m.material.uniforms.uS.value.set(m.scale.x, m.scale.y); m.material.uniforms.uA.value = gr * .95;
       ln.visible = b.z < head.z; ln.position.set(cx, b.k === 'duck' ? .035 : .045, b.z + far / 2); ln.scale.set(wd, 1, far); ln.material.uniforms.uS.value.set(wd, far); ln.material.uniforms.uTime = U.uTime; ln.material.uniforms.uA.value = gr * (b.k === 'duck' ? .28 : .6); }); laneM.forEach((m, i) => { if (!G.blades[i] || paused) m.visible = false; });
-    const rg = G.rings[0]; ringM.visible = !!rg; if (rg) { ringM.position.set(rg.p.x, .05, rg.p.z); ringM.scale.setScalar(rg.r); ringM.material.opacity = .9 * (1 - rg.r / 13); }
+    const rg = G.rings[0]; ringM.visible = !!rg; if (rg) { ringM.position.set(rg.p.x, .05, rg.p.z); ringM.scale.setScalar(rg.r); ringM.material.opacity = .9 * (1 - rg.r / 16); }
     pops.update(dt, head); signs(dt); if (!paused || L.at === undefined) L.tick(t, dt, G); else L.tick(t, 0, G); renderer.render(scene, cam);
   }
   function signs(dt) {
