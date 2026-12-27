@@ -31,7 +31,7 @@ export function house(g, x, y, z, s, ry, dome) {
   if (dome) g.at(0, s * .9, 0).mat({ glaze: '#0c34c0', d: 9, uvs: .3 }).lathe([[s * .42, 0], [s * .42, s * .1], [s * .36, s * .3], [s * .2, s * .43], [.03, s * .48], [.03, s * .65], [0, s * .66]], { seg: 14 }).end();
   g.end();
 }
-export function cypress(g, x, y, z, h, s) { g.mat({ body: '#3b5c30', rough: .9, uvs: .5 }).at(x, y, z).lathe([[.02 * h, 0], [.03 * h, h * .06], [h * .12, h * .14], [h * .125, h * .35], [h * .08, h * .7], [0, h]], { seg: 9, smooth: 7, wob: (a, yy) => 1 + .2 * Math.sin(a * 4 + yy * 3 + s), ao: (a, yy) => lerp(.45, 1, yy / h) }).end(); }
+export function cypress(g, x, y, z, h, s) { g.mat({ body: s % 3 < 1 ? '#2c4a2b' : '#35552c', rough: .9, uvs: .5 }).at(x, y, z).lathe([[.02 * h, 0], [.03 * h, h * .06], [h * .12, h * .14], [h * .125, h * .35], [h * .08, h * .7], [0, h]], { seg: 9, smooth: 9, wob: (a, yy) => 1 + .22 * Math.sin(a * 4 + yy * 3 + s) + .22 * Math.sin(yy * 9 / h * 3 + s * 2 + a) * (yy / h) , ao: (a, yy) => lerp(.30, 1, yy / h) * (.8 + .2 * Math.sin(a * 4 + yy * 3 + s)) }).end(); }
 export function bush(g, x, y, z, r, s) { g.mat({ body: s % 2 ? '#3f5f26' : '#56752c', rough: .95, uvs: .8 }).at(x, y, z).ball(r, { seg: 9, rows: 6, sy: .75, wob: (a, yy) => 1 + .22 * Math.sin(a * 3 + s + yy * 4), ao: (a, yy) => lerp(.4, 1, yy / r * .5 + .5) }).end(); }
 export function rock(g, x, y, z, r, h, seed, crock) { // faceted crag: every quad keeps its own normal
   const R = rng(seed), P = [], S = 9, V = 7, lean = [(R() - .5) * .5, (R() - .5) * .5];
