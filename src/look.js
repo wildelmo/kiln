@@ -21,7 +21,7 @@ export function initLook(renderer, { skySize = 1024 } = {}) {
 
   // one sky per hour of the day, baked to a cube the first time it is needed
   const bs = new THREE.Scene(); bs.add(dome); const skies = {};
-  const sky = (k) => (skies[k] ||= (() => { const t = new THREE.WebGLCubeRenderTarget(skySize, { generateMipmaps: false }), e = U.uEncode.value; U.uEncode.value = 1; new THREE.CubeCamera(.1, 10, t).update(renderer, bs); U.uEncode.value = e; return t.texture; })());
+  const sky = (k0) => { const k = k0 + U.uLook.value; return (skies[k] ||= (() => { const t = new THREE.WebGLCubeRenderTarget(skySize, { generateMipmaps: false }), e = U.uEncode.value; U.uEncode.value = 1; new THREE.CubeCamera(.1, 10, t).update(renderer, bs); U.uEncode.value = e; return t.texture; })()); };
   const bg = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), skyMat(sky('day'))); bg.frustumCulled = false; bg.renderOrder = 4; scene.add(bg);
   const envs = [], cube = () => new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const first = cube(); U.uEncode.value = 0; new THREE.CubeCamera(.3, 900, first).update(renderer, bs); U.uEnv.value = first.texture; U.uEncode.value = 1;
@@ -37,7 +37,7 @@ export function initLook(renderer, { skySize = 1024 } = {}) {
       places.forEach((q, k) => { q.home.visible = k === i; if (q.fixed) q.fixed.visible = k === i; }); L.place = o; L.i = i;
       Object.assign(STAGE, { i, R: 8.2, ground: 0, sea: -.6, lava: false, rise: 0, perch: null, vats: null, fly: null, swift: null, stop: 0, asleep: false, hound: (s) => [s * 13.6, 0, -9.2], bull: () => [.5, 0, -15.2] }, P.stage); STAGE.ground ||= STAGE.R;
       const isle = P.isle; world.isle.visible = !!isle; world.statue.visible = P.statue !== false; if (isle) { world.isle.rotation.y = isle[3] || 0; world.isle.position.set(isle[0], isle[1], isle[2]); L.base = isle[1]; } else L.base = -999; L.settle();
-      U.uDusk.value = P.dusk || 0; aimSun(P.sun); U.uSunC.value.setRGB(...(P.sunC || [3.5, 3.05, 2.45])); U.uAmbLo.value.setRGB(...(P.lo || [.42, .36, .30])); U.uAmbHi.value.setRGB(...(P.hi || [.52, .72, 1.08])); U.uFog.value.set(...(P.fog || [.30, .55, .92, 1]));
+      U.uDusk.value = P.dusk || 0; U.uLook.value = P.look || 0; aimSun(P.sun); U.uSunC.value.setRGB(...(P.sunC || [3.5, 3.05, 2.45])); U.uAmbLo.value.setRGB(...(P.lo || [.42, .36, .30])); U.uAmbHi.value.setRGB(...(P.hi || [.52, .72, 1.08])); U.uFog.value.set(...(P.fog || [.30, .55, .92, 1]));
       bg.visible = !!isle; bg.material.uniforms.uSky.value = sky(P.dusk ? 'dusk' : 'day'); L.casters = [...o.casters, ...L.dyn];
       L.shadows(); if (!envs[i]) { const t = envs[i] = cube(), ec = new THREE.CubeCamera(.3, 900, t), hide = [bg, ...(o.unseen || []), ...L.dyn].filter((m) => m.visible); ec.position.set(0, 2.2, 0); ec.updateMatrixWorld(); U.uEncode.value = 0; hide.forEach((m) => { m.visible = false; }); if (isle) scene.add(dome); else scene.background = new THREE.Color(0, 0, 0); U.uEnv.value = first.texture; if (!isle) { const t0 = cube(), e0 = new THREE.CubeCamera(.3, 900, t0); e0.position.copy(ec.position); e0.updateMatrixWorld(); e0.update(renderer, scene); U.uEnv.value = t0.texture; ec.update(renderer, scene); U.uEnv.value = first.texture; t0.dispose(); } else ec.update(renderer, scene); scene.background = null; scene.remove(dome); bs.add(dome); hide.forEach((m) => { m.visible = true; }); U.uEncode.value = 1; }
       U.uEnv.value = envs[i].texture;

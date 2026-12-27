@@ -107,6 +107,12 @@ async function boot() {
     paused = false; G.toTitle(); await renderer.xr.setSession(s); wantCentre = 3; renderer.xr.getReferenceSpace().addEventListener('reset', () => { wantCentre = 2; if (paused) replace = 5; }); renderer.xr.setFoveation(+(q.get('fov') || .7)); document.body.classList.add('play');
     try { const r = s.supportedFrameRates; if (r && s.updateTargetFrameRate) await s.updateTargetFrameRate([...r].includes(+(q.get('hz') || 90)) ? +(q.get('hz') || 90) : 72); } catch { /* keep default */ }
   }
+  // frame rate read-out, switched on from the menu: sits above the score board, refreshed twice a second
+  const fpsP = new Panel(scene, .46, .17, 300, 27); fpsP.m.visible = false; fpsP.m.frustumCulled = false; const Fp = { n: 0, t: 0, v: 0 };
+  function fpsTick(raw) {
+    fpsP.m.visible = !!pref.fps && board.m.visible && !paused; if (fpsP.m.visible) { board.m.updateMatrixWorld(); fpsP.m.position.set(1.56, -.14, 0).applyMatrix4(board.m.matrixWorld); fpsP.m.quaternion.copy(board.m.quaternion); fpsP.m.scale.copy(board.m.scale).multiplyScalar(1.5); fpsP.m.material.depthTest = board.m.material.depthTest; } if (!pref.fps || !(raw > 0) || raw > 2) return; Fp.n++; Fp.t += raw; if (Fp.t < .5) return; Fp.v = Math.round(Fp.n / Fp.t); Fp.n = Fp.t = 0; window.__fps = Fp.v;
+    fpsP.draw('f' + Fp.v, (g, w, h) => { g.fillStyle = 'rgba(8,14,40,.72)'; g.beginPath(); g.roundRect(3, 3, w - 6, h - 6, 12); g.fill(); text(g, Fp.v + ' fps', w / 2, h / 2 + 2, h * .56, { fill: Fp.v < 66 ? '#ff9a6b' : '#d8f0c0', line: null }); });
+  }
   // if frames run long, trade edge sharpness, then refresh rate, then shadow rate
   const Pc = { n: 0, t: 0, lvl: 0 };
   function pace(raw) {
@@ -114,7 +120,7 @@ async function boot() {
     if (Pc.lvl === 1) renderer.xr.setFoveation(1); else if (Pc.lvl === 2) { try { s.updateTargetFrameRate?.(72)?.catch?.(() => {}); } catch { /* fixed rate */ } } else L.skip = 2;
   }
   // ---- where the player stands: whatever corner of the room they are in becomes the firing spot
-  let wantCentre = 0, replace = 0, lift = 0; const DIFF = [['easy', .8], ['normal', 1], ['hard', 1.22]], pref = { floor: 0, mute: false, diff: 1, music: true }; try { Object.assign(pref, JSON.parse(localStorage.getItem('kiln-prefs') || '{}')); } catch { /* defaults */ }
+  let wantCentre = 0, replace = 0, lift = 0; const DIFF = [['easy', .8], ['normal', 1], ['hard', 1.22]], pref = { floor: 0, mute: false, diff: 1, music: true, fps: false }; try { Object.assign(pref, JSON.parse(localStorage.getItem('kiln-prefs') || '{}')); } catch { /* defaults */ }
   G.diff = (DIFF[pref.diff] || DIFF[1])[1];
   const keep = () => { try { localStorage.setItem('kiln-prefs', JSON.stringify(pref)); } catch { /* private mode */ } };
   function recentre() { if (renderer.xr.isPresenting) wantCentre = 1; else { yaw = 0; pit = .02; } if (paused) replace = 4; }
@@ -134,9 +140,10 @@ async function boot() {
     { t: () => 'Gun: ' + gunHand, r: [0, 3, 1], f: () => { gunHand = other(); } }, { t: () => (pref.mute ? 'Sound: off' : 'Sound: on'), r: [1, 3, 1], f: () => { pref.mute = !pref.mute; audio.mute(pref.mute); audio.tunes(pref.music); keep(); } },
     { t: () => 'Level: ' + LEVELS[STAGE.i].name.replace('THE ', '').toLowerCase(), r: [0, 4, 1], f: () => { const i = (STAGE.i + 1) % LEVELS.length; G.toTitle(); travel(i, () => G.toTitle()); } }, { t: () => 'Skill: ' + DIFF[pref.diff][0], r: [1, 4, 1], f: () => { pref.diff = (pref.diff + 1) % 3; G.diff = DIFF[pref.diff][1]; keep(); } },
     { t: () => (pref.music ? 'Music: on' : 'Music: off'), r: [0, 5, 1], f: () => { pref.music = !pref.music; audio.tunes(pref.music); keep(); } },
-    { t: () => (renderer.xr.isPresenting ? 'Exit VR' : 'Leave game'), r: [1, 5, 1], f: () => exit(), c: RED, ink: CRM },
+    { t: () => (pref.fps ? 'Frame rate: on' : 'Frame rate: off'), r: [1, 5, 1], f: () => { pref.fps = !pref.fps; keep(); } },
+    { t: () => (renderer.xr.isPresenting ? 'Exit VR' : 'Leave game'), r: [0, 6, 2], f: () => exit(), c: RED, ink: CRM },
   ];
-  const box = (it, w, h) => { const [cx, ry, sp] = it.r, bw = (w - 150) / 2, bh = (h - 285) / 6; return [60 + cx * (bw + 30), 170 + ry * (bh + 15), sp === 2 ? bw * 2 + 30 : bw, bh]; };
+  const box = (it, w, h) => { const [cx, ry, sp] = it.r, bw = (w - 150) / 2, bh = (h - 300) / 7; return [60 + cx * (bw + 30), 170 + ry * (bh + 15), sp === 2 ? bw * 2 + 30 : bw, bh]; };
   function floor(d) { pref.floor = Math.max(-.6, Math.min(.6, Math.round((pref.floor - d) * 100) / 100)); keep(); rig.position.y = lift + pref.floor; rig.updateMatrixWorld(true); replace = 3; }
   function pause() { if (paused || !(renderer.xr.isPresenting || flat)) return; paused = true; replace = 1; down = false; hold.want = false; audio.music(false); shop.mesh.visible = false; if (document.pointerLockElement) document.exitPointerLock(); }
   function resume() { if (!paused) return; paused = false; down = false; menu.m.visible = false; shop.mesh.visible = true; cool = .25; audio.music(true); if (G.state === 'play') G.slow(.7); }
@@ -147,7 +154,7 @@ async function boot() {
   function menuClick() { if (hover < 0) return; pulse(inp[gunHand], .6, 40); const it = items[hover]; it.f(); }
   function menuTick(head, dir) {
     if (replace > 0 && --replace === 0) { v1.copy(dir).setY(0); if (v1.lengthSq() < .01) v1.set(0, 0, -1); v1.normalize(); menu.m.position.copy(head).addScaledVector(v1, 1.45).setY(head.y - .08); menu.m.lookAt(head); menu.m.visible = true; }
-    const xr = renderer.xr.isPresenting; menu.draw([hover, gunHand, pref.mute, pref.music, G.state, xr, STAGE.i, pref.diff].join(), (g, w, h) => {
+    const xr = renderer.xr.isPresenting; menu.draw([hover, gunHand, pref.mute, pref.music, G.state, xr, STAGE.i, pref.diff, pref.fps].join(), (g, w, h) => {
       g.fillStyle = CRM; g.strokeStyle = INK; g.lineWidth = 16; g.beginPath(); g.roundRect(14, 14, w - 28, h - 28, 54); g.fill(); g.stroke(); text(g, G.state === 'play' ? 'Paused' : 'Menu', w / 2, 98, 84, { fill: INK, line: null });
       items.forEach((it, i) => { const [x, y, bw, bh] = box(it, w, h), on = i === hover; g.fillStyle = on ? INK : it.c || '#fff'; g.lineWidth = 8; g.beginPath(); g.roundRect(x, y, bw, bh, 28); g.fill(); g.stroke(); text(g, it.t(), x + bw / 2, y + bh / 2 + 3, 50, { fill: on ? CRM : it.ink || INK, line: null, max: bw - 40 }); });
     });
@@ -167,7 +174,7 @@ async function boot() {
     if (renderer.xr.isPresenting && renderer.xr.getSession().visibilityState !== 'visible') { last = ms; renderer.render(scene, cam); return; }
     const dt = Math.min(.05, Math.max(.001, (ms - last) / 1000)); const raw = (ms - last) / 1000; last = ms; acc += dt; tick(dt, acc, xf, raw);
   }
-  function tick(dt, t, xf, raw = dt) {
+  function tick(dt, t, xf, raw = dt) { fpsTick(raw);
     const xr = renderer.xr.isPresenting; cool -= dt; kick = Math.max(0, kick - dt * 7); swapA = Math.max(0, swapA - dt * 3.4); if (rel > 0 && (rel -= dt) <= 0) ammo[gun] = cap(gun);
     if (xr && xf) { if (wantCentre > 0) { const p = xf.getViewerPose(renderer.xr.getReferenceSpace()); if (p && (wantCentre > 1 || centre(p))) wantCentre--; } readXR(xf, dt); const c = renderer.xr.getCamera(); G.player.head.setFromMatrixPosition(c.matrixWorld); if (G.state === 'play' && !paused && raw < .5) { frames++; ftime += raw; } pace(raw); }
     else { yaw = Math.max(-1.9, Math.min(1.9, yaw)); pit = Math.max(-.9, Math.min(1.1, pit)); const s = G.shakeV * .012; F.lx = (F.lx || 0) + (lean.x * .5 - (F.lx || 0)) * Math.min(1, dt * 11); F.ld = (F.ld || 0) + (lean.d * .48 - (F.ld || 0)) * Math.min(1, dt * 11); cam.position.set(F.lx, 1.62 - F.ld, 0); cam.rotation.set(pit + Math.sin(t * 61) * s, yaw + Math.sin(t * 47) * s, 0, 'YXZ'); if (!flat && !q.has('dev')) cam.rotation.y += Math.sin(t * .13) * .22; cam.updateMatrixWorld(); G.player.head.setFromMatrixPosition(cam.matrixWorld); }

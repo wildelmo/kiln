@@ -22,10 +22,14 @@ export const U = {
   uFog: { value: new THREE.Vector4(.30, .55, .92, 1) }, // haze colour, strength
   uSeaY: { value: -.55 },                                // where drowned things turn green
   uDusk: { value: 0 },
+  uLook: { value: 0 },                                   // 1 = the weathered, filmic look; 0 = the bright original
 };
 
 const COMMON = /* glsl */`
-  vec3 tonemap(vec3 x){ x*=0.86; return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
+  uniform float uLook;
+  // the grade: less candy, deeper shade, cool shadows under warm light
+  vec3 grade(vec3 c){ float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,.72); c=mix(c,c*c*(3.-2.*c),.60); c*=mix(vec3(.86,.97,1.10),vec3(1.07,1.0,.90),smoothstep(0.,.6,l)); return c; }
+  vec3 tonemap(vec3 x){ x*=mix(0.86,0.80,uLook); x=clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); return mix(x,grade(x),uLook); }
   vec3 toSRGB(vec3 c){ return mix(c*12.92, 1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055, step(.0031308,c)); }
   vec3 lava(float t){ // t 0..1
     vec3 c = mix(vec3(.10,.008,.002), vec3(1.5,.13,.008), smoothstep(0.,.45,t));
@@ -108,7 +112,7 @@ const FRAG = /* glsl */`
     #ifdef FLOOR
       vec4 f = texture2D(uFloorTex, vUv);
       t = texture2D(uTex, vUv*7.);
-      glaze = f.r; pool = 0.; gold = f.g; body *= mix(.62,1.,f.b); h = (f.a-1.)*.5; ao *= mix(.55,1.,f.a);
+      glaze = f.r*mix(1., smoothstep(.22,.50,t.b+.18), uLook); pool = 0.; gold = f.g*mix(1.,.7,uLook); body *= mix(.62,1.,f.b); h = (f.a-1.)*.5; ao *= mix(.55,1.,f.a);
     #else
       if (paint>.01){ float p=texture2D(uPaint,vUv).r*step(.5,paint+.01); p*=smoothstep(.30,.42,t.b+.12); glaze=max(glaze,p); }
     #endif
@@ -120,10 +124,21 @@ const FRAG = /* glsl */`
     #ifdef POTS
       if (sk>.5&&sk<1.5) { chip=0.; grime=0.; }
     #endif
+    #ifndef POTS
+    { // weather: big soft patches of age, soot in the hollows, glaze gone deep and uneven
+      vec4 bt = texture2D(uTex, vW.xz*.031+vW.y*.023); float big = bt.b, big2 = .30+bt.r*2.2;
+      body = mix(body, body*vec3(.80,.74,.64)*(.50+.75*big), uLook);
+      body = mix(body, body*vec3(.62,.60,.52), uLook*smoothstep(.52,.36,big2));
+      glz = mix(glz, (mix(vec3(dot(glz,vec3(.3,.5,.2))),glz,.75)*vec3(.50,.58,.66)+vec3(.0,.004,.014))*(.40+.8*big), uLook);
+      float run = (1.-glaze)*smoothstep(-1.4,0.,g)*smoothstep(.35,.7,texture2D(uTex,vec2(vUv.x*2.3,vUv.y*.07)).b);
+      body = mix(body, body*vec3(.50,.58,.78), uLook*run*.7);                    // pigment washed down below the glaze line
+      grime = mix(grime, min(1.,grime*1.6+.15), uLook);
+    }
+    #endif
     vec3 col = mix(body*mix(vec3(1.),vec3(.80,.68,.52),grime*.8), glz*(1.-.45*pool)*mix(.75,1.3,t.b), glaze);
     col *= mix(mix(.60,.70,glaze),1.,fine);
     col = mix(col, body*vec3(.80,.62,.46), chip*.8);
-    float rough = mix(vB.w, .10, glaze);
+    float rough = mix(vB.w, mix(.10,.08+.34*t.b,uLook), glaze);
     #ifdef POTS
       if (sk>.5&&sk<1.5) { rough=.06; chip=0.; } else if (sk>2.5&&sk<3.5) rough=.85;
     #endif
@@ -170,7 +185,9 @@ const FRAG = /* glsl */`
     #ifdef WATERBOUNCE
       amb += vec3(.04,.30,.32)*smoothstep(9.,0.,vW.y-uSeaY-.55)*clamp(.6-N.y,0.,1.);
     #endif
-    vec3 dif = col*(1.-metal)*(sunC*nl*sh*.40 + amb*ao*.40);
+    float ao2 = mix(ao, ao*ao, uLook);
+    col *= mix(vec3(1.), mix(vec3(.50,.44,.38),vec3(1.),ao), uLook);            // dirt lives where the light does not reach
+    vec3 dif = col*(1.-metal)*(sunC*nl*sh*mix(.40,.46,uLook) + amb*ao2*mix(.40,.30,uLook));
     vec3 H = normalize(V+uSun);
     float nh=clamp(dot(N,H),0.,1.), a=rough*rough, a2=a*a+.0008;
     float D=a2/(3.1416*pow(nh*nh*(a2-1.)+1.,2.));
@@ -184,7 +201,7 @@ const FRAG = /* glsl */`
     #ifdef FOGGED
       env *= min(1., 2./max(max(env.r,env.g),max(env.b,.001))); // clip brightness, keep the hue
     #endif
-    spec += env*F*mix(1.,ao,.7)*(.55+.45*sh);
+    spec += env*F*mix(1.,ao,.7)*(.55+.45*sh)*mix(1.,.2+.8*sh,uLook)*mix(1.,.8,uLook);
     vec3 c = dif+spec;
 
     // ---- molten interior
@@ -256,6 +273,7 @@ const SKY = /* glsl */`
     c=mix(c,vec3(.02,.11,.55),smoothstep(.4,1.,y));
     float sd=max(dot(d,sun),0.), az=.5+.5*dot(normalize(d.xz+1e-4),normalize(sun.xz));
     vec3 e=mix(vec3(1.7,.50,.10),vec3(.58,.16,.30),smoothstep(0.,.20,y)); e=mix(mix(vec3(.34,.16,.36),vec3(.16,.11,.36),smoothstep(0.,.2,y)),e,az); e=mix(e,vec3(.025,.035,.20),smoothstep(.10,.55,y));
+    c=mix(c, mix(vec3(dot(c,vec3(.3,.5,.2))),c,.62)*vec3(.80,.84,.86)+vec3(.20,.16,.10)*exp(-y*6.), uLook);
     c=mix(c,e,dusk);
     c+=vec3(1.,.82,.55)*(.5*pow(sd,60.)+.10*pow(sd,8.));
     // cumulus: billowed noise on a curved shell, lit by sampling toward the sun
@@ -267,7 +285,7 @@ const SKY = /* glsl */`
     vec3 q=p+vec3(sun.x,0.,sun.z)*.16;
     float den2=fbm(q*1.15+vec3(3.,0.,1.))*.78+(1.-abs(fbm(q*2.6+9.)*2.-1.))*.26;
     float lit=clamp(.62+(den-den2)*4.6,0.,1.);
-    vec3 cc=mix(vec3(.60,.72,.92),vec3(1.75,1.66,1.52),lit);
+    vec3 cc=mix(mix(vec3(.60,.72,.92),vec3(.36,.40,.50),uLook),mix(vec3(1.75,1.66,1.52),vec3(1.75,1.42,1.05),uLook),lit);
     cc=mix(cc,mix(vec3(.15,.09,.27),mix(vec3(.55,.22,.36),vec3(2.0,.66,.18),az),lit*mix(1.,.45,smoothstep(.1,.6,d.y))),dusk);
     cc+=vec3(1.,.8,.5)*pow(sd,10.)*.5;
     cov*=1.-.55*smoothstep(.45,.85,d.y); c=mix(c,cc,cov*.96);
@@ -279,7 +297,7 @@ const SKY = /* glsl */`
   }`;
 export function skyBakeMat() {
   return new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uSun: U.uSun, uEncode: U.uEncode, uDusk: U.uDusk },
+    side: THREE.BackSide, depthWrite: false, uniforms: { uSun: U.uSun, uEncode: U.uEncode, uDusk: U.uDusk, uLook: U.uLook },
     vertexShader: `varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); }`,
     fragmentShader: `precision highp float; varying vec3 d; uniform vec3 uSun; uniform float uEncode,uDusk; ${COMMON} ${SKY}
       void main(){ vec3 v=normalize(d); vec3 c=skyCol(v,uSun,uDusk);
@@ -318,10 +336,10 @@ export function waterMat() {
         vec3 c=mix(deep,mid,smoothstep(0.,.5,shal)); c=mix(c,sh,smoothstep(.55,1.,shal));
         c=mix(c,c*vec3(.9,.42,.62)+vec3(.03,.0,.03),uDusk); c+=vec3(.0,.10,.09)*(a.x+b.y);
         float ca=texture2D(uTex,p*.13+n2*.10+uTime*vec2(.010,.006)).a*texture2D(uTex,p*.17-n2*.1-uTime*vec2(.008,.011)).a;
-        c+=vec3(.55,1.1,.95)*ca*1.5*smoothstep(38.,3.,dist);
+        c+=vec3(.55,1.1,.95)*ca*mix(1.5,.6,uLook)*smoothstep(38.,3.,dist);
         vec3 R=reflect(-V,N); R.y=abs(R.y);
         vec3 env=textureLod(uEnv,R,1.2).rgb;
-        c=mix(c,env,fr*.85);
+        c=mix(c, c*vec3(.50,.62,.66), uLook); c=mix(c,env,fr*mix(.85,1.,uLook));
         vec3 H=normalize(V+uSun); float s=pow(max(dot(N,H),0.),420.);
         c+=vec3(1.,.9,.7)*min(s*9.,7.);
         float fg=1.-exp(-max(dist-30.,0.)*.0042); c=mix(c,uFog.rgb*vec3(.73,.91,.87),clamp(fg*.6*uFog.a,0.,1.));

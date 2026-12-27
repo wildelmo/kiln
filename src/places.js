@@ -163,7 +163,7 @@ function terrace({ world }) {
 let clothM; const clothMat = () => (clothM ||= ceramic({ FOGGED: 1, SHADOWED: 1 }, { side: THREE.DoubleSide }));
 
 export const PLACES = [
-  { sun: DAY, isle: [0, 0, 0], build: ({ world: w }) => ({ home: w.home, casters: w.home.children.filter((m) => m.isMesh).slice(0, 3), unseen: [w.floor] }) },
+  { look: 1, sun: [-.74, .40, .30], sunC: [4.9, 3.5, 2.1], lo: [.30, .27, .25], hi: [.30, .46, .78], isle: [0, 0, 0], build: ({ world: w }) => ({ home: w.home, casters: w.home.children.filter((m) => m.isMesh).slice(0, 3), unseen: [w.floor] }) },
   { sun: [-.62, .70, .30], isle: [-10, -4, 14], lo: [.78, .62, .42], hi: [.80, .86, .98], build: racks,
     stage: { R: 6.2, sea: null, fly: [4.6, 6.2], stop: 0,
       hound: (s) => [s * 8.7, [-SH, 0, SH][(Math.random() * 3) | 0], -5 + Math.random() * 5], bull: () => [(Math.random() < .5 ? -1 : 1) * 8.8, SH, -4.2],
