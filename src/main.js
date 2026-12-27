@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { initLook } from './look.js';
 import { ceramic, U } from './shader.js';
 import { PotShop } from './pots.js';
+import { ART, initArt, loadCreatures } from './art.js';
 import { FX, Panel, Popups, text, lavaBallMat, INK, CRM, GOLD, RED, DARK, SLATE, RULE } from './fx.js';
 import { AudioKit } from './audio.js';
 import { Game } from './game.js';
@@ -18,8 +19,9 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('dev') });
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 1.75)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(+(q.get('res') || 1.0)); document.body.prepend(renderer.domElement);
   try { await Promise.all([document.fonts.load('700 40px Cinzel'), document.fonts.load('600 40px "Barlow Condensed"')]); } catch { /* fallback face */ }
+  if (ART.on) initArt(renderer);
   say('Throwing the harbour', 30); await next(); const L = initLook(renderer);
-  say('Firing the creatures', 65); await next(); const shop = new PotShop(ceramic({ SHADOWED: 1, POTS: 1 })); shop.mesh.renderOrder = 1; L.scene.add(shop.mesh); L.dyn.push(shop.mesh); L.casters.push(shop.mesh);
+  say('Firing the creatures', 65); await next(); const art = ART.on ? await loadCreatures(ART.creatures) : {}; const shop = new PotShop(ceramic({ SHADOWED: 1, POTS: 1 }), 900, art); for (const m of shop.meshes) { m.renderOrder = 1; L.scene.add(m); L.dyn.push(m); L.casters.push(m); }
   say('Loading the guns', 88); await next();
 
   const scene = L.scene, audio = new AudioKit(); await audio.ready; const fx = new FX(scene, audio), pops = new Popups(scene);
@@ -145,8 +147,8 @@ async function boot() {
   ];
   const box = (it, w, h) => { const [cx, ry, sp] = it.r, bw = (w - 150) / 2, bh = (h - 300) / 7; return [60 + cx * (bw + 30), 170 + ry * (bh + 15), sp === 2 ? bw * 2 + 30 : bw, bh]; };
   function floor(d) { pref.floor = Math.max(-.6, Math.min(.6, Math.round((pref.floor - d) * 100) / 100)); keep(); rig.position.y = lift + pref.floor; rig.updateMatrixWorld(true); replace = 3; }
-  function pause() { if (paused || !(renderer.xr.isPresenting || flat)) return; paused = true; replace = 1; down = false; hold.want = false; audio.music(false); shop.mesh.visible = false; if (document.pointerLockElement) document.exitPointerLock(); }
-  function resume() { if (!paused) return; paused = false; down = false; menu.m.visible = false; shop.mesh.visible = true; cool = .25; audio.music(true); if (G.state === 'play') G.slow(.7); }
+  function pause() { if (paused || !(renderer.xr.isPresenting || flat)) return; paused = true; replace = 1; down = false; hold.want = false; audio.music(false); shop.show(false); if (document.pointerLockElement) document.exitPointerLock(); }
+  function resume() { if (!paused) return; paused = false; down = false; menu.m.visible = false; shop.show(true); cool = .25; audio.music(true); if (G.state === 'play') G.slow(.7); }
   function exit() { const s = renderer.xr.getSession(); if (s) s.end().catch(() => {}); else leave(); }
   function leave() { paused = true; resume(); flat = false; G.toTitle(); audio.stop(); document.body.classList.remove('play'); if (document.pointerLockElement) document.exitPointerLock(); yaw = pit = 0; banT = 0; ban.m.visible = false; }
   const ray = new THREE.Raycaster();

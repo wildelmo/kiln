@@ -18,7 +18,7 @@ class Debris {
       if (this.list.length > 420) this.kill(this.list.shift());
       const p = new THREE.Vector3().copy(s.c).applyMatrix4(part.o.matrixWorld), c = A.copy(part.d.c).applyMatrix4(part.o.matrixWorld), q = new THREE.Quaternion().setFromRotationMatrix(M.extractRotation(part.o.matrixWorld));
       const v = p.clone().sub(c); const l = v.length() || 1; v.multiplyScalar((1.2 + Math.random() * 2.4) * power / l); v.add(vel); if (from) v.addScaledVector(from, rnd(.5, 2.6) * power); v.y += rnd(.8, 2.8) * Math.sqrt(power);
-      const r = s.r || (s.r = this.g.shop.mesh.getBoundingSphereAt(s.id, new THREE.Sphere()).radius);
+      const r = s.r || (s.r = this.g.shop.radius(s.id));
       this.list.push({ id: this.g.shop.add(s.id), p, q, v, w: new THREE.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)).divideScalar(1 + r * 2), s: scale, sk, r: r * scale, t: 0, life: rnd(2.6, 4.2) + (scale > 1.5 ? 2 : 0), heat: rnd(.2, .8), n: 0 });
     }
   }
