@@ -319,7 +319,7 @@ export class Game {
     for (const w of this.wares) { if (w.st === 'held') { if (!w.by || w.by.dead) w.st = 'home'; else w.p.copy(w.by.p).setY(w.by.p.y + .78); } else if (w.st === 'home') w.p.lerp(w.home, Math.min(1, dt * 5)); }
     this.debris.update(dt);
     this.bonus.update(dt, this.state === 'play');
-    this.fx.update(dt); this.shakeV = Math.max(0, this.shakeV - dt0 * 2.5); this.hurtV = Math.max(0, this.hurtV - dt0 * .9); return dt;
+    this.fx.update(dt); this.shakeV = Math.max(0, this.shakeV - dt0 * 2.5); this.hurtV = Math.max(0, this.hurtV - dt0 * 1.3); return dt;
   }
   // clear the arena without a bang and go back to the opening pot
   toTitle() { this.clear(); this.player.hp = 5; this.title(); }
