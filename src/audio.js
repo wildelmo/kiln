@@ -70,7 +70,7 @@ export class AudioKit {
   // the browser may park the audio clock by itself; notice, and wake it
   mix() {
     const C = this.ctx; if (!this.stopped && C.state !== 'running') C.resume(); const T = this.playing; if (!T || C.state !== 'running') return;
-    const I = this.inten, t = C.currentTime, g = [I > 0 ? 1 : .75, I > 0 ? .95 : 0, Math.max(0, Math.min(1, (I - 1) * .6))]; T.g.forEach((n, i) => n.gain.setTargetAtTime(g[i], t, i === 2 ? .5 : .8));
+    const I = this.inten, t = C.currentTime, g = [I > 0 ? 1 : .75, I > 0 ? .7 : 0, Math.max(0, Math.min(1, (I - 1) * .6))]; T.g.forEach((n, i) => n.gain.setTargetAtTime(g[i], t, i === 2 ? .5 : .8));
   }
   async track(name) {
     this.want = name; if (!this.on || this.playing?.name === name) return; const C = this.ctx;
@@ -82,7 +82,9 @@ export class AudioKit {
       this.playing = { name, src, g, out }; this.mix();
     } catch (e) { delete this.tracks[name]; console.warn('music', name, e.message); }
   }
-  level() { return this.quiet ? 0 : this.low ? .2 : .62; }
+  level() { return this.quiet ? 0 : this.low ? .16 : .46; }
+  // pull the music back for a moment so a warning or a blow reads clearly
+  duck(sec) { if (!this.on || this.quiet) return; const t = this.ctx.currentTime, g = this.mus.gain; g.cancelScheduledValues(t); g.setTargetAtTime(this.level() * .5, t, .04); g.setTargetAtTime(this.level(), t + sec, .3); }
   music(on) { this.low = !on; if (this.on) this.mus.gain.setTargetAtTime(this.level(), this.ctx.currentTime, .1); }
   tunes(on) { this.quiet = !on; this.music(!this.low); }
   mute(m) { this.muted = m; if (this.on) this.master.gain.setTargetAtTime(m ? 0 : .8, this.ctx.currentTime, .03); }
@@ -100,24 +102,24 @@ export class AudioKit {
     e.connect(this.sfx); const v = { s, g, pri, hrtf: e.panningModel === 'HRTF' }; V.push(v); s.onended = () => { const i = V.indexOf(v); if (i >= 0) V.splice(i, 1); e.disconnect(); }; s.start();
   }
   gate(k, ms) { const t = performance.now(); if (!this.on || t - (this.last[k] || 0) < ms) return false; this.last[k] = t; return true; }
-  pistol() { this.play('pistol', null, .55, .97 + R() * .06, 2); }
+  pistol() { this.play('pistol', null, .68, .97 + R() * .06, 2); }
   kettle() { this.play('kettle', null, .5, .95 + R() * .1, 2); }
   mortar() { this.play('shotgun', null, .9, .7, 2); }
   shotgun() { this.play('shotgun', null, .85, 1, 2); }
   dry() { if (this.gate('dry', 90)) this.play('dry', null, .4); }
   reload() { this.play('reload', null, .5); }
-  hit(p, k = 0) { if (this.gate('hit', 40)) this.play('hit', p, .75, Math.pow(2, k * 7 / 12)); }
+  hit(p, k = 0) { if (this.gate('hit', 40)) this.play('hit', p, 1.25, Math.pow(2, k * 7 / 12)); }
   clang(p) { if (this.gate('clang', 60)) this.play('clang', p, .7, .95 + R() * .1); }
   shatter(p, size = 1) { const n = size < .7 ? 'small' : size < 1.6 ? 'medium' : 'large'; if (this.gate('sh' + n, n === 'small' ? 70 : 45)) this.play(n, p, Math.min(1.2, .6 + size * .3), .93 + R() * .14, n === 'small' ? 0 : n === 'large' ? 2 : 1); }
   tick(p, size) { if (this.gate('tk', 70)) this.play('tick', p, .22, 1.2 / (size + .7), 0); }
   boom(p) { if (this.gate('boom', 80)) this.play('boom', p, 1.2, 1, 2); }
   step(p, w) { if (this.gate('st' + (w > 2 ? 'g' : ''), 90)) this.play('step', p, Math.min(1.1, .15 + w * .28), Math.min(1.5, 1.2 / Math.sqrt(w)), 0); }
-  windup(p, dur, f = 180) { this.play('windup', p, .8, Math.max(.55, Math.min(1.8, Math.sqrt(f / 180))) / Math.max(.6, dur), 2); }
+  windup(p, dur, f = 180) { this.duck(Math.min(1.6, dur)); this.play('windup', p, .8, Math.max(.55, Math.min(1.8, Math.sqrt(f / 180))) / Math.max(.6, dur), 2); }
   growl(p, big = 1) { big > 1.4 ? this.play('growlBig', p, 1, 2.4 / big, 2) : this.play('growl', p, .9, 1 / big, 2); }
   spit(p) { this.play('spit', p, .9); }
   splash(p, s) { if (this.gate('sp', 90)) this.play('splash', p, Math.min(1, .25 * s + .1), Math.max(.6, 1.2 - s * .15), 0); }
   parry(p) { this.play('parry', p, .9, 1, 2); }
-  hurt() { this.play('hurt', null, 1, 1, 2); }
+  hurt() { this.duck(.9); this.play('hurt', null, .9, 1, 2); }
   grab() { this.play('grab', null, .5, 1, 2); }
   toss(p) { this.play('toss', p, .7, 1, 2); }
   flap(p) { if (this.gate('flap', 110)) this.play('flap', p, .6, 1, 0); }

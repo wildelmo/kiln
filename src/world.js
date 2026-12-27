@@ -29,11 +29,11 @@ export function house(g, x, y, z, s, ry, dome) {
 }
 export function cypress(g, x, y, z, h, s) { g.mat({ body: '#3b5c30', rough: .9, uvs: .5 }).at(x, y, z).lathe([[.02 * h, 0], [.03 * h, h * .06], [h * .12, h * .14], [h * .125, h * .35], [h * .08, h * .7], [0, h]], { seg: 9, smooth: 7, wob: (a, yy) => 1 + .2 * Math.sin(a * 4 + yy * 3 + s), ao: (a, yy) => lerp(.45, 1, yy / h) }).end(); }
 export function bush(g, x, y, z, r, s) { g.mat({ body: s % 2 ? '#3f5f26' : '#56752c', rough: .95, uvs: .8 }).at(x, y, z).ball(r, { seg: 9, rows: 6, sy: .75, wob: (a, yy) => 1 + .22 * Math.sin(a * 3 + s + yy * 4), ao: (a, yy) => lerp(.4, 1, yy / r * .5 + .5) }).end(); }
-export function rock(g, x, y, z, r, h, seed) { // faceted crag: every quad keeps its own normal
+export function rock(g, x, y, z, r, h, seed, crock) { // faceted crag: every quad keeps its own normal
   const R = rng(seed), P = [], S = 9, V = 7, lean = [(R() - .5) * .5, (R() - .5) * .5];
   for (let j = 0; j <= V; j++) { const t = j / V, tw = R() * .25; for (let i = 0; i < S; i++) { const a = (i + tw + (R() - .5) * .5) / S * TAU, rr = r * (1.05 - Math.pow(t, 1.5)) * (.72 + R() * .55); P.push([Math.cos(a) * rr + lean[0] * h * t, h * (t * 1.15 - .15 + (R() - .5) * .10 * (j < V ? 1 : 0)), Math.sin(a) * rr + lean[1] * h * t]); } }
-  g.mat({ body: ROCK, rough: .9, uvs: .3 }).at(x, y, z);
-  for (let j = 0; j < V; j++) for (let i = 0; i < S; i++) { const a = P[j * S + i], b = P[j * S + (i + 1) % S], c = P[(j + 1) * S + i], d = P[(j + 1) * S + (i + 1) % S]; g.grid(1, 1, (u, v) => (v < .5 ? (u < .5 ? b : a) : (u < .5 ? d : c)), { uv: (u, v, p) => [(p[0] + p[2]) * .3, p[1] * .3], attr: (u, v, p) => ({ ao: lerp(.55, 1, ss(-h * .1, h * .6, p[1])) }) }); }
+  g.mat(crock ? { body: CREAM, glaze: COBALT, rough: .3, uvs: .3, gold: .25 } : { body: ROCK, rough: .9, uvs: .3 }).at(x, y, z);
+  for (let j = 0; j < V; j++) for (let i = 0; i < S; i++) { const a = P[j * S + i], b = P[j * S + (i + 1) % S], c = P[(j + 1) * S + i], d = P[(j + 1) * S + (i + 1) % S]; g.grid(1, 1, (u, v) => (v < .5 ? (u < .5 ? b : a) : (u < .5 ? d : c)), { uv: (u, v, p) => [(p[0] + p[2]) * .3, p[1] * .3], attr: (u, v, p) => (crock ? { ao: lerp(.55, 1, ss(-h * .1, h * .6, p[1])), d: Math.sin(p[1] * 1.9 + p[0] * 1.1 + seed * 2.3) * 5 - 1 } : { ao: lerp(.55, 1, ss(-h * .1, h * .6, p[1])) }) }); }
   g.end();
 }
 export function plate(g, r, h, seg, { drip = .5, body = CREAM, uvs = .5, top = true } = {}) {
@@ -103,7 +103,7 @@ export function buildWorld(scene) {
   g.mat({ body: CREAM, glaze: COBALT, rough: .3, paint: 1, uvs: .17 }).lathe(pot, { seg: 84, smooth: 64, d: (a, y) => Math.max((y - 12.3) / 1.2, (.35 - Math.abs(y - 10.3)) * 3), gold: (a, y) => (Math.sin(a * 2.1 + .6 + y * .16) > .45 ? .75 : 0), wob: (a, y) => { let da = a - .15; const e = Math.hypot(da / .62, (y - 3.9) / 3.5); return e < 1 ? 1 - .50 * ss(0, .3, 1 - e) : 1 + .06 * Math.max(0, 1 - Math.abs(e - 1.04) * 9); }, ao: (a, y) => { const e = Math.hypot((a - .15) / .62, (y - 3.9) / 3.5); return e < 1 ? lerp(1, .06, ss(.0, .4, 1 - e)) : 1; }, hot: (a, y) => { const e = Math.hypot((a - .15) / .4, (y - 1.6) / 1.2); return e < 1 ? .55 * (1 - e) : 0; } });
   g.mat({ body: CREAM, glaze: COBALT, rough: .3, uvs: .25 }).tube([[-6.2, 9.0, 0, .85], [-10.2, 11.5, 0, 1.0], [-12.6, 8.6, 0, 1.05], [-10.8, 4.4, 0, .95], [-6.8, 2.6, 0, .8]], { seg: 18, sub: 40, d: (t) => Math.cos(t * 5 + 1) * 2.2 });
   g.tube([[6.2, 3.4, 0, 1.7], [9.4, 4.6, 0, 1.3], [11.6, 7.8, 0, .95], [13.2, 9.4, 0, .85]], { seg: 20, sub: 30, cap: false, d: (t) => (t - .74) * 9, gold: .6 }); g.end();
-  for (const [x, z, r, h] of [[-24, -31, 2.2, 4.4], [-9, -33, 1.5, 1.9], [-27, -38, 2.6, 5.5], [-5, -40, 1.6, 2.5], [7.5, -34, 1.2, 1.7], [20, -30, 1.7, 2.4], [26, -36, 2, 3.8], [-20, -22, 1.0, 1.4], [17.5, -23, .9, 1.1], [31, -18, 1.8, 3.2], [-26, -12, 1.4, 2.6], [22, 6, 1.6, 2.4], [-21, 13, 1.8, 3], [9, 24, 2, 3.6], [-8, 26, 1.4, 2]]) rock(g, x, -.6, z, r, h, (x * 7 + z * 13) | 0);
+  for (const [x, z, r, h] of [[-24, -31, 2.2, 4.4], [-9, -33, 1.5, 1.9], [-27, -38, 2.6, 5.5], [-5, -40, 1.6, 2.5], [7.5, -34, 1.2, 1.7], [20, -30, 1.7, 2.4], [26, -36, 2, 3.8], [-20, -22, 1.0, 1.4], [17.5, -23, .9, 1.1], [31, -18, 1.8, 3.2], [-26, -12, 1.4, 2.6], [22, 6, 1.6, 2.4], [-21, 13, 1.8, 3], [9, 24, 2, 3.6], [-8, 26, 1.4, 2]]) rock(g, x, -.6, z, r, h, (x * 7 + z * 13) | 0, true);
   // giant handle rising from the sea
   g.mat({ body: CREAM, glaze: COBALT, rough: .28, uvs: .3 }).at(20, -1.2, -25, 0, -.35).tube([[-5.6, -1, 0, 1.35], [-5.1, 3.4, 0, 1.3], [-1.6, 7.0, 0, 1.25], [3.2, 6.2, 0, 1.3], [5.6, 1.6, 0, 1.4], [5.8, -1.5, 0, 1.5]], { seg: 22, sub: 48, d: (t, p) => (p[1] - 4.6) / 1.7, gold: (t) => (Math.sin(t * 23) > .5 ? .6 : 0) }).end();
   add(g, near).userData.noShadow = 1;
