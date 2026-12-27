@@ -1,7 +1,7 @@
 """The heron: a tall bottle-bird in grey-green celadon, the glaze crazed with dark iron-wire lines, feathers brushed in iron under it;
 its head, beak and legs are dipped in rust-brown iron glaze (after the concept sheet, round 2). Wings are two sherds of a great dish;
 the beak is a pair of blades."""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from creature import *
 import paint as brush
 
@@ -70,6 +70,6 @@ for o in C.objs(): smooth(o, math.radians(46))
 
 def preview(C):
     C.parts['jaw'].rotation_euler = (.25, 0, 0)
-    studio(); frame(C.objs(), 40, 6, lens=50, fill=.72); render('/home/claude/art/tmp/heron_a.png', 24 if '--look' in sys.argv else 48)
+    studio(); frame(C.objs(), 40, 6, lens=50, fill=.72); render(TMP + '/heron_a.png', 24 if '--look' in sys.argv else 48)
 if '--look' in sys.argv: C.B.neutral(); preview(C)
-else: C.finish('/home/claude/kiln/assets/h', m_brk, preview=preview, ktx=True)
+else: C.finish(SHIP, m_brk, preview=preview, ktx=True)

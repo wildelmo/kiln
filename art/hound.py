@@ -1,6 +1,6 @@
 """The hound: a wine ewer on four broken handles, its pouring lip a muzzle. White ware, crazed all over, with cobalt glaze
 tipped along its back and run down its flanks; the old breaks are mended with gold. (After the concept sheet, round 2.)"""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from creature import *
 
 FINAL = '--final' in sys.argv
@@ -92,9 +92,9 @@ for o in C.objs(): smooth(o, math.radians(46))
 
 def preview(C):
     C.parts['jaw'].rotation_euler = (.38, 0, 0)
-    studio(); frame(C.objs(), 38, 12, lens=50); render('/home/claude/art/tmp/hound_a.png', 24 if '--look' in sys.argv else 48)
-    if '--look' not in sys.argv: frame(C.objs(), -60, 22, lens=50); render('/home/claude/art/tmp/hound_b.png', 48)
+    studio(); frame(C.objs(), 38, 12, lens=50); render(TMP + '/hound_a.png', 24 if '--look' in sys.argv else 48)
+    if '--look' not in sys.argv: frame(C.objs(), -60, 22, lens=50); render(TMP + '/hound_b.png', 48)
 
 if '--look' in sys.argv:        # shapes only: no bake
     C.B.neutral(); preview(C)
-else: C.finish('/home/claude/kiln/assets/h', m_brk, preview=preview, ktx=True)
+else: C.finish(SHIP, m_brk, preview=preview, ktx=True)

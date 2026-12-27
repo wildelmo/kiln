@@ -1,7 +1,7 @@
 """Photograph the far shore from the player's eyes: a strip of panorama (all the way round, from just under the horizon to above
 the kiln) holding only the land, cut out with soft edges, to lay over the sky. Written as two half-turn textures.
   bl/bin/python band.py [--q 4]"""
-import sys, math; sys.path.insert(0, '/home/claude/kiln/art'); sys.path.insert(0, '/home/claude/kiln/art/harbour')
+import sys, math; import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from kit import *
 from world import *
 import far, sky, bake
@@ -27,7 +27,7 @@ glow = np.dstack([np.asarray(Image.fromarray(glow[..., c].astype(np.float32)).re
 pm = np.dstack([tonemap(rgb + glow) * al + tonemap(glow) * (1 - al), al])   # premultiplied in display space: filters cleanly, blends with ONE, 1 - a
 front = pm[:, W // 4: 3 * W // 4]; back = np.concatenate([pm[:, 3 * W // 4:], pm[:, :W // 4]], 1)
 for name, im in (('band0', front), ('band1', back)):
-    p = f'{TMP}/{name}.png'; Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(p); bake.to_ktx(p, f'/home/claude/kiln/assets/h/{name}.ktx2', srgb=False, rdo=1.5)
+    p = f'{TMP}/{name}.png'; Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(p); bake.to_ktx(p, f'{SHIP}/{name}.ktx2', srgb=False, rdo=1.5)
 # the strip hangs on a wall that follows the shoreline, so the land keeps its place on the water when the player ducks or steps aside
 N, M = 256, 10; ex, ey, ez = EYE; lon = np.radians(np.arange(2 * N) * 180. / N - 180.); dx, dy = np.sin(lon), np.cos(lon); r = np.full(2 * N, np.inf)
 for o in bpy.data.objects:
@@ -46,7 +46,7 @@ for name, j0 in (('band0', N // 2), ('band1', 3 * N // 2)):
     UV = np.stack([np.tile(np.arange(N + 1) / N, M + 1), np.repeat(np.arange(M + 1) / M, N + 1)], 1); Nn = np.stack([-np.tile(sx, M + 1), np.zeros(len(P)), np.tile(cy, M + 1)], 1)
     q = (np.arange(M)[:, None] * (N + 1) + np.arange(N)[None]).ravel(); I = np.stack([q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2], 1).ravel()
     parts.append((name, (P, Nn, UV, I)))
-write_kmesh('/home/claude/kiln/assets/h/band.kmesh', parts, {'lat': LAT}); print('shore wall from', float(r.min()), 'to', float(r.max()), 'm')
+write_kmesh(SHIP + '/band.kmesh', parts, {'lat': LAT}); print('shore wall from', float(r.min()), 'to', float(r.max()), 'm')
 # a look at the result over a flat sky colour
 bg = np.array([.45, .60, .82]); Image.fromarray(((front[..., :3] + bg * (1 - front[..., 3:4])) * 255).astype(np.uint8)).save(TMP + '/band_front.png')
 print('land covers', float(al.mean()))

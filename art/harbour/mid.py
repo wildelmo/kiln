@@ -1,6 +1,6 @@
 """The middle distance of the harbour, as real geometry so it shifts against the far shore when the player moves:
 a wrecked teapot the size of a house, the handle of a lost cup standing as an arch, sherds in the shallows, crockery on the seabed."""
-import sys, math, random; sys.path.insert(0, '/home/claude/kiln/art')
+import sys, math, random; import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import bpy, bmesh
 from kit import *
 import mats, paint

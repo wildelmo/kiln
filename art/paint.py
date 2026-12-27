@@ -3,6 +3,7 @@ the uneven density of pigment laid down with a loaded brush: pale washes that po
 import math, random
 import cairo, numpy as np
 from PIL import Image, ImageFilter
+from paths import TMP
 
 TAU = math.tau
 
@@ -323,4 +324,4 @@ def to_image(name, d):
 if __name__ == '__main__':
     import sys
     S = plate(2048); d = S.density()
-    Image.fromarray((255 - d * 255).astype(np.uint8)).save('/home/claude/art/tmp/plate_paint.png'); print('ok', d.mean())
+    Image.fromarray((255 - d * 255).astype(np.uint8)).save(TMP + '/plate_paint.png'); print('ok', d.mean())

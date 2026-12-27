@@ -1,15 +1,16 @@
 """The harbour's sky: a clear afternoon with fair-weather cumulus piled over the horizon. Rendered once to panoramas."""
-import sys, math, random; sys.path.insert(0, '/home/claude/kiln/art')
+import sys, math, random; import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import bpy, bmesh
 from kit import *
 from world import *
 from nodes import G
 
 
-def cloud_mat(name, density):
+def cloud_mat(name, density, sz=800.):
+    """Water vapour, not a white solid: billows the size of the cloud's own lumps eat into it, and finer ones fray what is left."""
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); g = G(nt)
-    out = nt.nodes.new('ShaderNodeOutputMaterial'); v = nt.nodes.new('ShaderNodeVolumePrincipled')
-    n = g.noise(g.coord('Object'), 3., 4, .6); d = (n * .9 + .55) * density
+    out = nt.nodes.new('ShaderNodeOutputMaterial'); v = nt.nodes.new('ShaderNodeVolumePrincipled'); P = g.coord('Object')
+    n = g.noise(P, 4.5 / sz, 5, .62) * .68 + g.noise(P, 19. / sz, 4, .6) * .32; d = g.ss(n, .45, .60) * density * 2.2
     v.inputs['Color'].default_value = (1, 1, 1, 1); v.inputs['Anisotropy'].default_value = .6
     nt.links.new(d.s, v.inputs['Density']); nt.links.new(v.outputs[0], out.inputs['Volume']); return m
 
@@ -37,8 +38,19 @@ def cumulus(name, loc, size, seed, towers=3):
     for sc, st in ((.30, .10), (.11, .05), (.04, .02)):
         mod(o, 'DISPLACE', texture=vor(name + 'v', sz * sc), strength=-sz * st, mid_level=.55, texture_coords='GLOBAL')
     mod(o, 'DISPLACE', texture=vor(name + 'c', sz * .5, 'CLOUDS'), strength=sz * .2, mid_level=.5, texture_coords='GLOBAL')
+    bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table(); seen = set(); isl = []                     # crumbs the remesh broke off read as cotton balls: keep the cloud
+    for v in bm.verts:
+        if v.index in seen: continue
+        st = [v]; grp = []; seen.add(v.index)
+        while st:
+            w = st.pop(); grp.append(w)
+            for e in w.link_edges:
+                u = e.other_vert(w)
+                if u.index not in seen: seen.add(u.index); st.append(u)
+        isl.append(grp)
+    big = max(len(g_) for g_ in isl); bmesh.ops.delete(bm, geom=[v for g_ in isl if len(g_) < big * .25 for v in g_], context='VERTS'); bm.to_mesh(o.data); bm.free()
     for v in o.data.vertices: v.co.z = max(v.co.z, sz * .02 * math.sin(v.co.x / sz * 9) * math.sin(v.co.y / sz * 7))
-    o.location = loc; o.data.materials.append(cloud_mat(name, 9. / sz)); return o
+    o.location = loc; o.data.materials.append(cloud_mat(name, 9. / sz, sz)); return o
 
 
 def cirrus():
@@ -88,4 +100,4 @@ if __name__ == '__main__':
     print('clouds', len(cl), sum(tris(o) for o in cl)); sc.cycles.volume_bounces = 10; sc.cycles.max_bounces = 12; sc.cycles.transparent_max_bounces = 16
     pano(res=(4096 // q, 2048 // q)); render_exr(TMP + '/sky_full.exr', 48 if q < 3 else 28)
     a = load_exr(TMP + '/sky_full.exr'); print('zenith', a[4, 0, :3], 'horizon ahead', a[a.shape[0] // 2 - 6, a.shape[1] // 2, :3], 'max', a[..., :3].max())
-    save_png(TMP + '/sky_full.png', tonemap(a[..., :3])); write_sky(a, '/home/claude/kiln/assets/h/sky.ktx2', 1024 // q * 1 if q > 1 else 1024)
+    save_png(TMP + '/sky_full.png', tonemap(a[..., :3])); write_sky(a, SHIP + '/sky.ktx2', 1024 // q * 1 if q > 1 else 1024)

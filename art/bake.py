@@ -1,11 +1,10 @@
 """Baking: mesh maps first (occlusion, edges), then the smart materials' channels, into one atlas per asset set."""
 import bpy, os, time, sys, subprocess
 import numpy as np
-from kit import active, TMP
+from kit import active, TMP, BASISU
 from nodes import G, V
 import mats
 
-BASISU = '/home/claude/tools/node_modules/basis_universal/bin/basisu'
 
 
 def new_image(name, size, srgb=False, fl=False):

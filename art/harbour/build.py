@@ -1,11 +1,11 @@
 """Build the harbour's near scenery: model, bake the surfaces, light it, write the game files and a picture from the player's eyes.
   bl/bin/python build.py [--final] [--only floor,dock]"""
-import sys, math; sys.path.insert(0, '/home/claude/kiln/art'); sys.path.insert(0, '/home/claude/kiln/art/harbour')
+import sys, math; import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from kit import *
 from world import *
 import near, mid
 
-FINAL = '--final' in sys.argv; OUT = '/home/claude/kiln/assets/h'
+FINAL = '--final' in sys.argv; OUT = SHIP
 ONLY = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
 sc = reset(32); sets = [*near.build(FINAL), mid.build(FINAL)]; todo = [S for S in sets if not ONLY or S.name in ONLY]
 for S in todo:

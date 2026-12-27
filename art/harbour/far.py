@@ -1,6 +1,6 @@
 """The far shore: an island of colossal crockery with a town on its terraces and the great kiln on top. It is too far away to
 need geometry in the game, so it is built here in full and photographed once from where the player stands."""
-import sys, math, random; sys.path.insert(0, '/home/claude/kiln/art')
+import sys, math, random; import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import bpy, bmesh
 from kit import *
 from nodes import G, V
@@ -252,7 +252,7 @@ def build(seed=11):
         for k in range(3): b2 = blob('steam', 2.6 + k * 1.5, 3, .35, .12, 30 + j * 3 + k, loc=(c[0] + k * 2.2 + R.uniform(-1.5, 1.5), c[1] + R.uniform(-2, 2), c[2] + 2.5 + k * 3.6), scale=(1.2, 1.2, 1)); b2.data.materials.append(vol('steamt%d_%d' % (j, k), (1, 1, 1), .085 / (1 + k * .6), .11))
     for k in range(14):
         c = blob('smoke', 2.6 + k * 2.4, 3, .45, .16, k + 20, loc=(42 + k * k * .75 + R.uniform(-2, 2), 140 + k * 4, m3[2] + 40 + k * 7.5 - k * k * .16), scale=(1.5, 1.3, .9))
-        c.data.materials.append(vol('smoke%d' % k, (.42, .36, .32), .045 / (1 + k * .45), .09))
+        c.data.materials.append(vol('smoke%d' % k, (.50, .46, .43), .034 / (1 + k * .5), .09))
     # an aqueduct from the left shoulder to the harbour wall, another on the right: piers with cup-handle arches
     pm = porcelain('aq', None, s=4.)
     def aqueduct(a, b, n, hgt):

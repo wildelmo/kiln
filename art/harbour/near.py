@@ -1,5 +1,5 @@
 """The harbour up close: the great plate the player stands on, its mooring posts, ropes, stepping plates, and the seabed under them."""
-import sys, math, random; sys.path.insert(0, '/home/claude/kiln/art')
+import sys, math, random; import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import bpy, bmesh
 from kit import *
 import mats, paint

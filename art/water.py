@@ -2,6 +2,7 @@
   RG: surface slope (d height / dx, dz) scaled to 0..1, B: caustic light, A: foam noise."""
 import sys, math
 import numpy as np
+from paths import SHIP, TMP
 
 
 def ocean(n=512, size=10., wind=(1., .35), seed=4, chop=1.):
@@ -29,7 +30,7 @@ def build(n=512, size=10.):
 
 if __name__ == '__main__':
     from PIL import Image
-    sys.path.insert(0, '/home/claude/kiln/art'); from bake import to_ktx
-    a, S = build(); p = '/home/claude/art/tmp/water.png'; Image.fromarray((a * 255 + .5).astype(np.uint8), 'RGBA').save(p)
-    Image.fromarray((a[..., 2] * 255).astype(np.uint8)).save('/home/claude/art/tmp/water_caustic.png')
-    to_ktx(p, '/home/claude/kiln/assets/h/water.ktx2', srgb=False)
+    from bake import to_ktx
+    a, S = build(); p = TMP + '/water.png'; Image.fromarray((a * 255 + .5).astype(np.uint8), 'RGBA').save(p)
+    Image.fromarray((a[..., 2] * 255).astype(np.uint8)).save(TMP + '/water_caustic.png')
+    to_ktx(p, SHIP + '/water.ktx2', srgb=False)

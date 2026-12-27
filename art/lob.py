@@ -1,6 +1,6 @@
 """The lobber: a tripod mortar tipped back on stub legs, a pool of fire in its mouth. Rough red-brown stoneware, wood-fired:
 the ash that fell on its shoulders melted to a yellow-green glass and ran down the bare clay in long tears."""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from creature import *
 
 reset(48); C = Creature('lob', 1024); U = C.B.util
@@ -34,6 +34,6 @@ for i in range(3):
 for o in C.objs(): smooth(o, math.radians(46))
 
 def preview(C):
-    studio(); frame(C.objs(), 28, 14, lens=50); render('/home/claude/art/tmp/lob_a.png', 24 if '--look' in sys.argv else 48)
+    studio(); frame(C.objs(), 28, 14, lens=50); render(TMP + '/lob_a.png', 24 if '--look' in sys.argv else 48)
 if '--look' in sys.argv: C.B.neutral(); preview(C)
-else: C.finish('/home/claude/kiln/assets/h', m_brk, preview=preview, ktx=True)
+else: C.finish(SHIP, m_brk, preview=preview, ktx=True)

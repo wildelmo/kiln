@@ -1,5 +1,5 @@
 """The flying plate: a blue-and-white dinner plate, thrown like a clay pigeon."""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from creature import *
 import paint as brush
 
@@ -16,6 +16,6 @@ paint(o, 'glaze', lambda p, n: 1. if not (.0 < p.y < .045 and .135 < math.hypot(
 C.part('body', o); smooth(o, math.radians(46))
 
 def preview(C):
-    studio(); frame(C.objs(), 30, 16, lens=50); render('/home/claude/art/tmp/plate_a.png', 24 if '--look' in sys.argv else 48)
+    studio(); frame(C.objs(), 30, 16, lens=50); render(TMP + '/plate_a.png', 24 if '--look' in sys.argv else 48)
 if '--look' in sys.argv: C.B.neutral(); preview(C)
-else: C.finish('/home/claude/kiln/assets/h', m_brk, preview=preview, ktx=True)
+else: C.finish(SHIP, m_brk, preview=preview, ktx=True)

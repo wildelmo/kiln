@@ -1,7 +1,7 @@
 """The Keeper of the harbour: a great oxblood jar that has been broken and put back together more than once. Whoever mended it
 used what was to hand: a sherd of a blue-and-white jar and a slab of black stoneware are let into its wall with gold (yobitsugi),
 one forearm and one shoulder come from other pots. It has no head, only a snapped neck that burns, and its chest is stove in over the fire."""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from creature import *
 import paint as brush
 
@@ -133,6 +133,6 @@ for s in (-1, 1):
 for o in C.objs(): smooth(o, math.radians(46))
 
 def preview(C):
-    studio(); frame(C.objs(), 20, 8, lens=50); render('/home/claude/art/tmp/giant_a.png', 24 if LOOK else 48)
+    studio(); frame(C.objs(), 20, 8, lens=50); render(TMP + '/giant_a.png', 24 if LOOK else 48)
 if LOOK: C.B.neutral(); print('tris', sum(tris(o) for o in C.objs()), {o.name: tris(o) for o in C.objs()}); preview(C)
-else: C.finish('/home/claude/kiln/assets/h', m_brk, preview=preview, ktx=True)
+else: C.finish(SHIP, m_brk, preview=preview, ktx=True)

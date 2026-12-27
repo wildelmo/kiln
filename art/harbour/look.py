@@ -1,6 +1,6 @@
 """Lighting test: the whole harbour from the player's eyes under a few candidate suns, small and quick.
   bl/bin/python look.py A,B,C"""
-import sys, math; sys.path.insert(0, '/home/claude/kiln/art'); sys.path.insert(0, '/home/claude/kiln/art/harbour')
+import sys, math; import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from kit import *
 from world import *
 import near, far, sky, mid

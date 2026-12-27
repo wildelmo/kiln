@@ -1,6 +1,6 @@
 """The player's hands: scorched kiln gauntlets with sherds riveted over the knuckles, and a painted porcelain vambrace laced to the forearm.
 Three poses of the right hand (open, grip, fist); the game mirrors them for the left. Fingers point along game -Z (Blender +Y), thumb up."""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from kit import *
 import mats, paint as brush
 from bake import Baker
@@ -67,10 +67,10 @@ print('hand tris', {o.name: tris(o) for o in objs})
 if '--look' in sys.argv:
     B.neutral()
     for i, o in enumerate(objs): o.location.x = (i - 1) * .16
-    studio(); camera((-.10, -.55, .22), (0, .0, .0), 60); render('/home/claude/art/tmp/hand_a.png', 24)
+    studio(); camera((-.10, -.55, .22), (0, .0, .0), 60); render(TMP + '/hand_a.png', 24)
 else:
-    B.unwrap(objs, angle=66., weights={o.name: 1. for o in objs}); B.bake_util(objs, scale=.12); B.bake(objs, 4); B.save('/home/claude/kiln/assets/h')
-    export_kmesh('/home/claude/kiln/assets/h/hand.kmesh', objs)
+    B.unwrap(objs, angle=66., weights={o.name: 1. for o in objs}); B.bake_util(objs, scale=.12); B.bake(objs, 4); B.save(SHIP)
+    export_kmesh(SHIP + '/hand.kmesh', objs)
     B.preview(objs)
     for i, o in enumerate(objs): o.location.x = (i - 1) * .16
-    studio(); frame(objs, 140, 25, lens=60); render('/home/claude/art/tmp/hand_a.png', 48)
+    studio(); frame(objs, 140, 25, lens=60); render(TMP + '/hand_a.png', 48)

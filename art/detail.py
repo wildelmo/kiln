@@ -3,6 +3,7 @@ R = craze line, G = scuff (rougher above .5), B and A = slope of the micro relie
   python3 detail.py"""
 import numpy as np, subprocess, os
 from PIL import Image
+from paths import SHIP, TMP, BASISU
 N = 512; rng = np.random.default_rng(7)
 
 def fbm(beta, lo=1, hi=None, seed=0):
@@ -31,9 +32,9 @@ line = np.maximum((1 - ss(e1, .0, .0035)) * (.55 + .45 * here), (1 - ss(e2, .0, 
 scuff = np.clip(.5 + (fbm(1.6, 3, 90, 21) - .5) * 1.5 + (fbm(.8, 30, 200, 22) - .5) * .5, 0, 1)
 h = -line * 1.0 + (fbm(2.0, 14, 120, 31) - .5) * 1.2 + (c1 - .5) * .25 * (1 - line)             # grooves, orange peel, each plate of glaze tilted a hair
 gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .5; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * .5; k = .5 / max(np.abs(gx).max(), np.abs(gy).max())
-img = np.stack([line, scuff, .5 + gx * k, .5 + gy * k], -1); out = '/home/claude/art/tmp/glaze.png'
+img = np.stack([line, scuff, .5 + gx * k, .5 + gy * k], -1); out = TMP + '/glaze.png'
 Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(out)
-Image.fromarray((np.clip(np.stack([line, scuff, line * 0 + .5], -1), 0, 1) * 255).astype(np.uint8)).save('/home/claude/art/tmp/glaze_view.png')
-B = '/home/claude/tools/node_modules/basis_universal/bin/basisu'
-subprocess.run([B, '-ktx2', '-mipmap', '-uastc', '-uastc_level', '2', '-linear', '-output_file', '/home/claude/kiln/assets/h/glaze.ktx2', out], check=True, stdout=subprocess.DEVNULL)
-print('glaze.ktx2', os.path.getsize('/home/claude/kiln/assets/h/glaze.ktx2') // 1024, 'KB')
+Image.fromarray((np.clip(np.stack([line, scuff, line * 0 + .5], -1), 0, 1) * 255).astype(np.uint8)).save(TMP + '/glaze_view.png')
+B = BASISU
+subprocess.run([B, '-ktx2', '-mipmap', '-uastc', '-uastc_level', '2', '-linear', '-output_file', SHIP + '/glaze.ktx2', out], check=True, stdout=subprocess.DEVNULL)
+print('glaze.ktx2', os.path.getsize(SHIP + '/glaze.ktx2') // 1024, 'KB')

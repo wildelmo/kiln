@@ -1,7 +1,7 @@
 """The bull: a storage jar the size of a cart. White ware crazed all over, cobalt glaze tipped over its shoulders and run down its sides,
 gold in the old breaks (after the concept sheet, round 2). A breach is stove through its front with the kiln still burning inside and running
 out over the lip. Its horns are the jar's own lifting handles, one snapped; it walks on four banded props."""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from creature import *
 
 reset(48); C = Creature('bull', 2048 if '--final' in sys.argv else 1024); U = C.B.util
@@ -65,6 +65,6 @@ for i in range(4):
 for o in C.objs(): smooth(o, math.radians(46))
 
 def preview(C):
-    studio(); frame(C.objs(), 22, 10, lens=50); render('/home/claude/art/tmp/bull_a.png', 24 if '--look' in sys.argv else 48)
+    studio(); frame(C.objs(), 22, 10, lens=50); render(TMP + '/bull_a.png', 24 if '--look' in sys.argv else 48)
 if '--look' in sys.argv: C.B.neutral(); preview(C)
-else: C.finish('/home/claude/kiln/assets/h', m_brk, preview=preview, ktx=True)
+else: C.finish(SHIP, m_brk, preview=preview, ktx=True)

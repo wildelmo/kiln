@@ -1,6 +1,6 @@
 """The cup thief: a handled tea bowl on two sherd legs, its rim bitten into teeth. A black iron-glazed bowl of the kind that gets mended
 with gold: the glaze breaks to rust on the rim and every edge, and the old breaks shine. Dark on the white plate, so a thief is easy to spot."""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from creature import *
 
 reset(48); C = Creature('cup', 1024); U = C.B.util
@@ -29,6 +29,6 @@ for nm, sx in (('legL', -1), ('legR', 1)):
 for o in C.objs(): smooth(o, math.radians(46))
 
 def preview(C):
-    studio(); frame(C.objs(), 30, 16, lens=50); render('/home/claude/art/tmp/cup_a.png', 24 if '--look' in sys.argv else 48)
+    studio(); frame(C.objs(), 30, 16, lens=50); render(TMP + '/cup_a.png', 24 if '--look' in sys.argv else 48)
 if '--look' in sys.argv: C.B.neutral(); preview(C)
-else: C.finish('/home/claude/kiln/assets/h', m_brk, preview=preview, ktx=True)
+else: C.finish(SHIP, m_brk, preview=preview, ktx=True)

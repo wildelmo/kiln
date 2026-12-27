@@ -1,5 +1,5 @@
 """The crab: a squat lidded earthenware pot that broke around its middle and learned to bite. Terracotta under a cream slip glaze."""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from creature import *
 
 FINAL = '--final' in sys.argv
@@ -76,8 +76,8 @@ for o in C.objs(): smooth(o, math.radians(42))
 def preview(C):
     C.parts['lid'].rotation_euler = (-.55, 0, 0)       # jaws apart, as it is most of the time in play
     studio(); frame(C.objs(), 28, 16, lens=50)
-    render('/home/claude/art/tmp/crab_a.png', 64)
+    render(TMP + '/crab_a.png', 64)
     bpy.context.scene.camera.location = Vector((-1.6, -1.9, 1.5)); camera((-1.5, -1.8, 1.45), (0, 0, .35), 45)
-    render('/home/claude/art/tmp/crab_b.png', 64)
+    render(TMP + '/crab_b.png', 64)
 
-C.finish('/home/claude/kiln/assets/h', m_brk, preview=preview, ktx=True)
+C.finish(SHIP, m_brk, preview=preview, ktx=True)

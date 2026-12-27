@@ -318,7 +318,7 @@ export class PotShop {
       m.setColorAt(m.addInstance(0), this.c); m.deleteInstance(0); this.subs.push(m);
     };
     make(Object.values(S).filter((s) => !art[s.name]), material, max);
-    for (const [name, a] of Object.entries(art)) { const s = S[name]; for (const p of s.parts) { if (!a.geo[p.name]) throw new Error('no model for ' + name + '.' + p.name); p.geo = a.geo[p.name]; } make([s], a.mat, a.max || 600, a.swatch || [.5, .5]); s.art = 1; }
+    for (const [name, a] of Object.entries(art)) { const s = S[name]; for (const p of s.parts) { if (!a.geo[p.name]) throw new Error('no model for ' + name + '.' + p.name); if (!p.geo.boundingBox) p.geo.computeBoundingBox(); p.h0 = p.geo.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.4); p.geo = a.geo[p.name]; } make([s], a.mat, a.max || 600, a.swatch || [.5, .5]); for (const p of s.parts) p.h.max(p.h0); s.art = 1; } // a new part is never a smaller target than four fifths of the old one
     this.mesh = this.subs[0]; this.meshes = this.subs; this.crumb = S.crab.parts[0].shards[0];
   }
   add(id) { const m = this.subs[id >> 20], i = m.addInstance(id & (K - 1)); m.setColorAt(i, this.c.set(0, 0, 0, 0)); return (id >> 20) * K + i; }

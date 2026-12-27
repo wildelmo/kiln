@@ -6,7 +6,7 @@ from kit import *
 import mats
 from bake import Baker
 
-SPEC = json.load(open('/home/claude/art/ref/species.json'))
+SPEC = json.load(open(RIG))
 
 
 class Creature:

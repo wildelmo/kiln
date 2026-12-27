@@ -6,9 +6,9 @@ import numpy as np
 from mathutils import Vector, Matrix, Euler, noise
 
 TAU = math.tau
-ROOT = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(ROOT, '..', 'assets')
-TMP = '/home/claude/art/tmp'
+from paths import ART, REPO, SHIP, RIG, TMP, BASISU
+ROOT = ART
+OUT = os.path.join(REPO, 'assets')
 
 
 def reset(samples=32):

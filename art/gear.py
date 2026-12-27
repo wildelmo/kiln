@@ -1,7 +1,7 @@
 """What the player holds: the pistol, the blunderbuss, the boomerang, and the prize jar.
 Porcelain barrels painted in cobalt, gilt-bronze mounts, a walnut grip bound in cord, a lantern cage for the molten glass that is the ammunition.
 Barrels point along game -Z (Blender +Y); sizes and the glass seats match the old guns so nothing in the game moves."""
-import sys; sys.path.insert(0, '/home/claude/kiln/art')
+import sys
 from kit import *
 import mats, paint as brush
 from bake import Baker
@@ -127,8 +127,8 @@ def look(sp):
     pos = {'pistol': (-.25, 0, 0), 'buster': (0, -.1, 0), 'rang': (.32, 0, 0), 'jar': (.32, .3, 0)}
     for o in objs: o.location = pos[o.name]
     objs[3].rotation_euler = (0, 0, 0)
-    studio(); camera((-.05, -.75, .42), (.03, .08, 0), 50); render('/home/claude/art/tmp/gear_a.png', sp)
+    studio(); camera((-.05, -.75, .42), (.03, .08, 0), 50); render(TMP + '/gear_a.png', sp)
 if '--look' in sys.argv: B.neutral(); look(24)
 else:
-    B.unwrap(objs, angle=66., weights={'pistol': 1.3, 'buster': 1.1, 'rang': 1., 'jar': .8}); B.bake_util(objs, scale=K); B.bake(objs, 4); B.save('/home/claude/kiln/assets/h')
-    export_kmesh('/home/claude/kiln/assets/h/gear.kmesh', objs); B.preview(objs); look(48)
+    B.unwrap(objs, angle=66., weights={'pistol': 1.3, 'buster': 1.1, 'rang': 1., 'jar': .8}); B.bake_util(objs, scale=K); B.bake(objs, 4); B.save(SHIP)
+    export_kmesh(SHIP + '/gear.kmesh', objs); B.preview(objs); look(48)
