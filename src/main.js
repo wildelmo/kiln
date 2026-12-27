@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { initLook } from './look.js';
 import { ceramic, U } from './shader.js';
 import { PotShop } from './pots.js';
-import { ART, initArt, loadCreatures } from './art.js';
+import { ART, initArt, loadCreatures, loadGear } from './art.js';
 import { loadHarbour } from './harbour.js';
 import { FX, Panel, Popups, text, lavaBallMat, INK, CRM, GOLD, RED, DARK, SLATE, RULE } from './fx.js';
 import { AudioKit } from './audio.js';
@@ -30,8 +30,8 @@ async function boot() {
 
   // ---- hands and guns
   const gm = ceramic({ SHADOWED: 1 }), mesh = (g) => { const m = new THREE.Mesh(g, gm); m.frustumCulled = false; return m; };
-  const guns = [0, 1, 2, 3].map(() => new THREE.Group()); guns[2].add(mesh(kettleGeo())); guns[3].add(mesh(mortarGeo())); guns[2].orbs = []; guns[3].orbs = []; guns[0].add(mesh(pistolGeo())); guns[1].add(mesh(busterGeo())); guns[0].orbs = [new Orb(guns[0], -.015, .058, .034)]; guns[1].orbs = [-.156, -.088, -.02].map((z) => new Orb(guns[1], z, .058, .025)); const gunRoot = new THREE.Group(); gunRoot.add(...guns); scene.add(gunRoot);
-  const H = {}; for (const [n, s] of [['left', -1], ['right', 1]]) { const g = new THREE.Group(); for (const p of ['open', 'grip', 'fist']) { const m = mesh(handGeo(s, p)); m.name = p; g.add(m); } scene.add(g); H[n] = g; }
+  const guns = [0, 1, 2, 3].map(() => new THREE.Group()); guns[2].add(mesh(kettleGeo())); guns[3].add(mesh(mortarGeo())); guns[2].orbs = []; guns[3].orbs = []; const GA = ART.on ? await loadGear() : null, amesh = (g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o; }; guns[0].add(GA ? amesh(GA.g.pistol, GA.gm) : mesh(pistolGeo())); guns[1].add(GA ? amesh(GA.g.buster, GA.gm) : mesh(busterGeo())); guns[0].orbs = [new Orb(guns[0], -.015, .058, .034)]; guns[1].orbs = [-.156, -.088, -.02].map((z) => new Orb(guns[1], z, .058, .025)); const gunRoot = new THREE.Group(); gunRoot.add(...guns); scene.add(gunRoot);
+  const H = {}; for (const [n, s] of [['left', -1], ['right', 1]]) { const g = new THREE.Group(); for (const p of ['open', 'grip', 'fist']) { const m = GA ? amesh(GA.h[p], GA.hm) : mesh(handGeo(s, p)); if (GA) m.scale.x = s; m.name = p; g.add(m); } scene.add(g); H[n] = g; }
   const pose = (h, p) => h.children.forEach((c) => { if (['open', 'grip', 'fist'].includes(c.name)) c.visible = c.name === p; });
   const boltM = new THREE.InstancedMesh(new THREE.CapsuleGeometry(1, 14, 3, 8).rotateX(Math.PI / 2), lavaBallMat(), 80); boltM.frustumCulled = false; scene.add(boltM);
   const gobM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), lavaBallMat(), 24); gobM.frustumCulled = false; scene.add(gobM);

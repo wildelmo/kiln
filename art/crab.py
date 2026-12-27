@@ -5,7 +5,7 @@ from creature import *
 FINAL = '--final' in sys.argv
 reset(48); C = Creature('crab', 2048 if FINAL else 1024); U = C.B.util
 TERRA = (.46, .19, .10)
-m_out = mats.ceramic('crab_out', U, body=TERRA, glaze=(.80, .73, .58), glaze_attr='glaze', soot_attr='soot', hot_attr=None, drip=.07, crack=6., crack_seed=1.)
+m_out = mats.ceramic('crab_out', U, body=TERRA, glaze=(.80, .73, .58), glaze_attr='glaze', soot_attr='soot', hot_attr=None, drip=.07, crack=6., crack_seed=1., craze=34., craze_stain=.85, craze_cover=.14, craze_w=.045, grime=.65, wear=.75)
 m_in = mats.ceramic('crab_in', U, body=(.10, .07, .06), glaze_attr=None, glazed=0., rings=90., grime=.6, hot_attr='hot', skin=0.)
 m_brk = mats.ceramic('crab_break', U, body=(.62, .40, .28), glaze_attr=None, glazed=0., rings=0., grime=.25, hot_attr='hot', skin=0., speck=1.)
 m_lava = mats.lava('crab_lava', U, crust=.7, scale=.30)

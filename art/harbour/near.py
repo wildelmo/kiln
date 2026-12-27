@@ -25,7 +25,7 @@ def floor(S, px):
     """The top of the great charger."""
     img = paint.to_image('plate_paint', paint.plate(px).density()); gold = paint.to_image('plate_gold', paint.seams(px // 2))
     m = mats.ceramic('floor', S.U, body=CLAY, glaze=WHITE, paint=img, glaze_attr=None, glazed=1., gold_map=gold, hot_attr=None, rings=0., scale=5., craze=40.,
-                     grime=.6, wear=.6, speck=.6, skin=0., crack=5., crack_seed=2., paint_k=(5.2, 3.8, 1.5), worn=.30, wet=1.)
+                     grime=.7, wear=.6, speck=.6, skin=0., crack=5., crack_seed=2., paint_k=(6.6, 4.8, 1.9), worn=.30, wet=1., craze_cover=.30, craze_stain=.7)
     o = lathe('floor', [(R_FLOOR, 0), (7.2, 0), (6.4, 0), (5.2, 0), (3.8, 0), (2.4, 0), (1.2, 0), (.4, 0), (.02, 0)], 128)
     planar(o, 'atlas', R_FLOOR / .495); planar(o, 'paint', R_PLATE); o.data.materials.append(m); S.add(o, own_uv=True); return img, gold
 
@@ -116,7 +116,7 @@ def seabed(S):
 
 def build(final=False):
     """Returns the sets: floor (its own 4K sheet), dock (rim, posts, ropes, stepping plates), bed (seabed, lightmap only)."""
-    F = Set('floor', 4096 if final else 1024, scale=5.); D = Set('dock', 4096 if final else 1024, scale=2.5); Bd = Set('bed', 256)
+    F = Set('floor', 4096 if final else 2048, scale=5.); D = Set('dock', 4096 if final else 1024, scale=2.5); Bd = Set('bed', 256)
     img, gold = floor(F, 4096 if final else 2048); rim(D, 4096 if final else 2048)
     for i, (x, y, s) in enumerate(POSTS): post(D, i, x, y, s, 2048 if final else 1024)
     for i, (x, y, r) in enumerate(STEPS): step(D, i, x, y, r, img)

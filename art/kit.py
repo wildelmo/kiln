@@ -142,7 +142,7 @@ def sherd(name, line, width, thick=.014, curl=.5, seed=0, nu=6, nv=14, mats_idx=
     Faces get material slots mats_idx = (outer, inner, broken edge). out: which way the glazed face looks."""
     import random as _r
     R = _r.Random(seed); c = catmull([(*p, 0) for p in line], nv + 1)[:, :3]; T = np.gradient(c, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
-    out = np.array(out, float); jag = [R.uniform(-.18, .12) for _ in range(2 * (nv + 1))]; notch = R.randrange(3, nv - 3), R.choice((0, 1))
+    out = np.array(out, float); jag = [R.uniform(-.18, .12) for _ in range(2 * (nv + 1))]; notch = R.randrange(min(3, nv // 2), max(nv - 3, nv // 2 + 1)), R.choice((0, 1))
     top, bot = [], []; bm = bmesh.new(); uvl = bm.loops.layers.uv.new('paint')
     for j in range(nv + 1):
         v = j / nv; nrm = out - T[j] * np.dot(out, T[j]); nrm /= np.linalg.norm(nrm); side = np.cross(T[j], nrm)
@@ -221,7 +221,7 @@ def triangulate(o):
 # The harbour's light, shared by previews, lightmaps, the backdrop render and the game itself.
 # Direction is toward the sun in Blender axes (x right, y away from the player, z up): mid-afternoon, over the player's left shoulder,
 # so the island ahead is three quarters lit, shadows fall away to the right, and the water ahead is clear of glare.
-LIGHT = dict(sun_dir=(-.80, -.48, .36), sun_strength=4.2, sun_color=(1., .84, .64), sky_strength=.060, sun_angle=1.6)   # late afternoon: a low gold sun over the left shoulder, long shadows
+LIGHT = dict(sun_dir=(-.68, -.24, .69), sun_strength=4.6, sun_color=(1., .94, .84), sky_strength=.060, sun_angle=1.2)   # early afternoon, as in the concept paintings: a high sun from the left and a little behind, so the far shore is lit and every round pot shows its form
 
 
 def studio(ground=True, res=(960, 540), exposure=0., light=None, sky_visible=True):
@@ -259,6 +259,7 @@ def render(path, samples=None):
 
 def frame(objs, az=35., el=18., lens=55, fill=.8):
     """Aim a camera at the bounding box of objs from an azimuth/elevation in degrees (az 0 = front, looking along +Y at the -Y face)."""
+    bpy.context.view_layer.update()                 # parts were just moved to their pivots
     lo = Vector((1e9,) * 3); hi = Vector((-1e9,) * 3)
     for o in objs:
         for c in o.bound_box:

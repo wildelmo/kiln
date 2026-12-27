@@ -47,10 +47,13 @@ def mesh_maps(g, util, scale=1.0):
 
 def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_deep=None, paint=None, paint_col=COBALT, paint_uv='paint',
             glaze_attr='glaze', glazed=1.0, drip=.06, drip_scale=9., craze=55., craze_stain=.55, wear=.5, grime=.5, rings=160., gloss=.09,
-            gold_attr=None, hot_attr='hot', soot_attr=None, crack=7., crack_seed=0., speck=.5, skin=1., hot_gain=1., scale=1.0, gold_map=None, gold_uv='paint', moss_attr=None, hairline=1., paint_k=(4.6, 3.4, 1.45), worn=0., wet=0.):
+            gold_attr=None, hot_attr='hot', soot_attr=None, crack=7., crack_seed=0., speck=.5, skin=1., hot_gain=1., scale=1.0, gold_map=None, gold_uv='paint', moss_attr=None, hairline=1., paint_k=(4.6, 3.4, 1.45), worn=0., wet=0.,
+            pour_attr=None, pour_k=(5.0, 3.7, 1.5), pour_drip=.07, craze_cover=.55, craze_w=.035):
     """body: fired clay colour. glaze: colour at normal thickness; glaze_thin where it runs thin on edges; glaze_deep where it pools.
     paint: image of underglaze brushwork (white = pigment) read through the 'paint' UV. glaze_attr: signed point attribute, >0 is glazed;
-    None with glazed=1 means glazed all over, glazed=0 bare clay. scale: multiply all feature sizes (for big scenery)."""
+    None with glazed=1 means glazed all over, glazed=0 bare clay. scale: multiply all feature sizes (for big scenery).
+    pour_attr: signed point attribute, >0 where a second, coloured glaze was poured over the first (it runs down in tears and filters the colour
+    under it by pour_k). craze_cover: lower means crazing over more of the surface (.15 is nearly everywhere); craze_w its line width."""
     m, g = new_mat(name)
     P = g.coord('Object'); Ps = g.vm('SCALE', P, scale=1. / scale)
     n_big = g.noise(Ps, 2.2, 3, .6)            # 0..1 soft patches
@@ -68,7 +71,7 @@ def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_dee
         vn = g.call('ShaderNodeTexVoronoi', {'Vector': g.vec(x * drip_scale, y * drip_scale, 0.), 'Scale': 1., 'Randomness': 1.}, out=None, feature='F1')
         vd, vc = V(g, vn.outputs['Distance']), V(g, vn.outputs['Color'])
         rnd = g.xyz(vc)[0]
-        run = (1 - g.ss(vd, .0, .42)) * g.ss(rnd, .35, 1.) * (drip * 22.)
+        run = g.m('SQRT', (1 - g.m('POWER', (vd * (1 / .30)).sat(), 2.)).sat(), 0.) * g.m('POWER', g.ss(rnd, .30, 1.), 1.6) * (drip * 26.)   # a tear: straight sides, a round end, a few long ones
         gl = lvl + run + (n_mid - .5) * .30 + (n_fine - .5) * .05
         glz = g.ss(gl, -.04, .04)
         lip = glz * (1 - g.ss(gl, .0, .45))                      # the fat rounded bead where a run stopped
@@ -97,9 +100,19 @@ def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_dee
         pk = (pv * (.80 + .4 * n_fine) * (.85 + .3 * n_big)).sat()
         tr = g.vec(g.m('POWER', math.exp(-paint_k[0]), pk), g.m('POWER', math.exp(-paint_k[1]), pk), g.m('POWER', math.exp(-paint_k[2]), pk))
         gc = g.vm('MULTIPLY', gc, tr)
+    pour = None
+    if pour_attr:                                                 # a second glaze poured over the first: a level edge with long tears
+        qx, qy, qz = g.xyz(Ps)
+        vn2 = g.call('ShaderNodeTexVoronoi', {'Vector': g.vec(qx * drip_scale * 1.3 + 7.7, qy * drip_scale * 1.3 + 3.1, 0.), 'Scale': 1., 'Randomness': 1.}, out=None, feature='F1')
+        vd2, vc2 = V(g, vn2.outputs['Distance']), V(g, vn2.outputs['Color']); rnd2 = g.xyz(vc2)[0]
+        run2 = g.m('SQRT', (1 - g.m('POWER', (vd2 * (1 / .30)).sat(), 2.)).sat(), 0.) * g.m('POWER', g.ss(rnd2, .05, 1.), 1.25) * (pour_drip * 26.)
+        pg = g.attr(pour_attr) + run2 + (n_mid - .5) * .30 + (n_fine - .5) * .05
+        pour = g.ss(pg, -.03, .03); plip = pour * (1 - g.ss(pg, .0, .40))
+        pk = (pour * (.66 + .5 * n_big) + plip * .45 - edge_w * .55).sat()
+        gc = g.vm('MULTIPLY', gc, g.vec(g.m('POWER', math.exp(-pour_k[0]), pk), g.m('POWER', math.exp(-pour_k[1]), pk), g.m('POWER', math.exp(-pour_k[2]), pk)))
     # crazing: a net of hairline cracks in the glaze, stained with age
     cz = g.voronoi(g.vm('ADD', Ps, g.vm('SCALE', g.noise(Ps, 7., 2, .5, out='Color'), scale=.02)), craze, 'DISTANCE_TO_EDGE')
-    cz_line = (1 - g.ss(cz, .0, .035)) * g.ss(n_mid + n_big * .5, .55, .95)
+    cz_line = (1 - g.ss(cz, .0, craze_w)) * g.ss(n_mid + n_big * .5, craze_cover, craze_cover + .40)
     gc = g.mix(cz_line * craze_stain, gc, (.16, .11, .07))
     # pinholes and iron spots
     spk = g.ss(g.voronoi(Ps, 240., 'F1'), .10, .04) * g.ss(g.noise(Ps, 40., 2, .5), .58, .7) * speck
@@ -152,6 +165,7 @@ def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_dee
     ring = g.wave(g.vec(0., 0., z), rings / 6.283, .6, 2, 1.5) - .5
     h = glz * .0007 + lip * .0012 - cz_line * .00025 * glz_c - chip * glz * .0012 + ring * .0006 * (1 - glz * .75) + (n_grit - .5) * .0003 * (1 - glz_c) + (n_mid - .5) * .0012 - ck_line * .0012
     if gold is not None: h = h + gold * .0022
+    if pour is not None: h = h + pour * .0005 + plip * .0011
     if pud is not None: h = h * (1 - pud)
     ch = dict(base=base, rough=rough, metal=metal, normal=g.bump(h * scale, 1., 1.), height=h, ao=ao_wide, crack=g.ss(ck0, 0., .22), skin=skin)
     if hot_attr:

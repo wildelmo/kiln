@@ -1,10 +1,11 @@
-"""The lobber: a tripod mortar tipped back on stub legs, a pool of fire in its mouth. Dark stoneware under a yellow ash glaze that has run in rivulets."""
+"""The lobber: a tripod mortar tipped back on stub legs, a pool of fire in its mouth. Rough red-brown stoneware, wood-fired:
+the ash that fell on its shoulders melted to a yellow-green glass and ran down the bare clay in long tears."""
 import sys; sys.path.insert(0, '/home/claude/kiln/art')
 from creature import *
 
 reset(48); C = Creature('lob', 1024); U = C.B.util
-gz = dict(body=(.20, .17, .15), glaze=(.50, .40, .13), glaze_thin=(.30, .22, .10), glaze_deep=(.62, .58, .34), glaze_attr='glaze', soot_attr='soot', drip=.11, drip_scale=7., craze=50., craze_stain=.6, wear=.8, grime=.6,
-          rings=120., gloss=.10, crack=5., speck=1.)
+gz = dict(body=(.25, .13, .085), glaze=(.52, .44, .15), glaze_thin=(.44, .30, .12), glaze_deep=(.27, .31, .09), glaze_attr='glaze', soot_attr='soot', drip=.10, drip_scale=8., craze=34., craze_stain=.9, craze_cover=.12, craze_w=.045,
+          wear=.8, grime=.6, rings=110., gloss=.08, crack=5., speck=1.)
 m_out = mats.ceramic('lob_out', U, hot_attr=None, crack_seed=9., **gz)
 m_in = mats.ceramic('lob_in', U, body=(.09, .07, .06), glaze_attr=None, glazed=0., rings=90., grime=.6, hot_attr='hot', skin=0.)
 m_brk = mats.ceramic('lob_break', U, body=(.42, .36, .31), glaze_attr=None, glazed=0., rings=0., grime=.25, hot_attr='hot', skin=0., speck=1.)
@@ -21,7 +22,7 @@ for sx in (-1, 1):                                                              
     lugs.append(h)
 dent = blob('c', .12, 3, .4, 6., 31, loc=(.30, -.36, -.10)); dent.data.materials.append(m_brk); boolean(body, dent)
 body = join([body, pool] + lugs, 'body')
-paint(body, 'glaze', lambda p, n: (p.z + .12 + .10 * math.sin(math.atan2(p.x, p.y) * 5)) / .10); paint(body, 'soot', lambda p, n: max(0., min(1., (p.z - .36) / .1)) * .9)
+paint(body, 'glaze', lambda p, n: (p.z - .13 + .05 * math.sin(math.atan2(p.x, p.y) * 3)) / .17); paint(body, 'soot', lambda p, n: max(0., min(1., (p.z - .36) / .1)) * .9)
 paint(body, 'hot', lambda p, n: max(0., min(1., 1 - (.37 - p.z) / .5)) ** 2 if math.hypot(p.x, p.y) < .45 and (n.z > .4 or n.x * p.x + n.y * p.y < 0) and p.z > -.36 else 0.)
 xf(body, rot=(.55, 0, 0)); apply_xf(body); C.part('body', body)
 for i in range(3):
@@ -29,7 +30,7 @@ for i in range(3):
     t = tube('leg', [(-out.x * .05, -out.y * .05, .10, .105), (0, 0, 0, .10), (out.x * .05, out.y * .05, -g * .55, .085), (out.x * .07, out.y * .07, -g + .06, .075)], seg=12, sub=10, flat=.9); t.data.materials.append(m_out)
     pad = blob('pad', .105, 2, .15, 6., i, loc=(out.x * .08, out.y * .08, -g + .045), scale=(1.1, 1.1, .45)); smooth(pad); pad.data.materials.append(m_out)
     e = blob('e', .07, 2, .22, 12., i + 4, loc=(0, 0, .02)); smooth(e); e.data.materials.append(m_ember)
-    t = join([t, pad, e], 'leg'); paint(t, 'glaze', lambda p, n: (p.z + g * .45 + .03 * math.sin(p.x * 40)) / .05); paint(t, 'soot', lambda p, n: max(0., 1 - abs(p.z) / .1) * .8); paint(t, 'hot', lambda p, n: 0.); C.part('leg%d' % i, t)
+    t = join([t, pad, e], 'leg'); paint(t, 'glaze', lambda p, n: (p.z - .02) / .05); paint(t, 'soot', lambda p, n: max(0., 1 - abs(p.z) / .1) * .8); paint(t, 'hot', lambda p, n: 0.); C.part('leg%d' % i, t)
 for o in C.objs(): smooth(o, math.radians(46))
 
 def preview(C):

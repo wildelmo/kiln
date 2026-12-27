@@ -34,7 +34,7 @@ def cumulus(name, loc, size, seed, towers=3):
             if R.random() < .5: lump(x + R.gauss(0, .12) * sx, y + R.gauss(0, .12) * sy, z - r * .3, r * .8)
     o = new_obj(name, bm); o.rotation_euler = (0, 0, R.uniform(0, TAU)); apply_xf(o)
     mod(o, 'REMESH', mode='VOXEL', voxel_size=sz * .022)
-    for sc, st in ((.30, .15), (.11, .055), (.04, .02)):
+    for sc, st in ((.30, .10), (.11, .05), (.04, .02)):
         mod(o, 'DISPLACE', texture=vor(name + 'v', sz * sc), strength=-sz * st, mid_level=.55, texture_coords='GLOBAL')
     mod(o, 'DISPLACE', texture=vor(name + 'c', sz * .5, 'CLOUDS'), strength=sz * .2, mid_level=.5, texture_coords='GLOBAL')
     for v in o.data.vertices: v.co.z = max(v.co.z, sz * .02 * math.sin(v.co.x / sz * 9) * math.sin(v.co.y / sz * 7))
@@ -53,15 +53,15 @@ def cirrus():
 
 
 def build(seed=5):
-    out = []
-    # az (deg, 0 ahead, + right), distance, base height, size x, y, z, towers
-    spec = [(-28, 7200, 700, 3400, 2600, 1500, 3), (4, 9800, 750, 4600, 3000, 2300, 4), (36, 6400, 650, 2600, 2000, 1250, 2), (62, 8800, 700, 4000, 2800, 2000, 4),
-            (96, 6000, 650, 2400, 1900, 1100, 2), (128, 9500, 750, 4400, 3200, 1900, 3), (165, 7000, 650, 2800, 2200, 1300, 3), (-160, 9000, 700, 3800, 2800, 1700, 3),
-            (-118, 12500, 800, 5200, 3800, 2500, 4), (-52, 15000, 800, 5600, 3600, 2700, 4), (18, 17000, 800, 6200, 4200, 2900, 5), (80, 16000, 800, 6000, 4200, 2600, 4),
-            (-8, 4200, 1250, 1900, 1500, 800, 2), (50, 3300, 1150, 1500, 1200, 620, 1), (-140, 3800, 1200, 1700, 1300, 700, 2), (115, 3500, 1300, 1500, 1200, 650, 1),
-            (24, 2500, 1500, 1200, 900, 480, 1), (-95, 5200, 1000, 2000, 1500, 900, 2), (150, 13000, 800, 5000, 3600, 2200, 3), (-178, 15000, 800, 5600, 4000, 2500, 4)]
-    for i, (az, d, base, sx, sy, sz, tw) in enumerate(spec):
-        a = math.radians(az); out.append(cumulus('cu%d' % i, (math.sin(a) * d, math.cos(a) * d, base), (sx, sy, sz), seed * 31 + i, tw))
+    """A field of fair-weather cumulus on one flat base: a few near enough to stand high overhead with their grey undersides showing,
+    the rest marching away to the horizon and shrinking as they go. The sun's own quarter of the sky is kept clear."""
+    R = random.Random(seed); out = []; placed = []; sd = sun_dir(); saz = math.atan2(sd.x, sd.y); tries = 0
+    while len(placed) < 36 and tries < 6000:
+        tries += 1; d = 1700 * (24000 / 1700) ** R.random(); az = R.uniform(-math.pi, math.pi); sz = min(2600., R.lognormvariate(math.log(760), .45)) * (1 + d / 14000)
+        sx = sz * R.uniform(1.8, 2.8); sy = sx * R.uniform(.6, .85); x, y = math.sin(az) * d, math.cos(az) * d
+        if abs((az - saz + math.pi) % math.tau - math.pi) < .5 and d < 7000: continue
+        if d < sx * .9 or any(math.hypot(x - q[0], y - q[1]) < (sx + q[2]) * .60 for q in placed): continue
+        placed.append((x, y, sx)); out.append(cumulus('cu%d' % len(placed), (x, y, 1150 + R.uniform(-50, 50)), (sx, sy, sz), seed * 31 + len(placed), 1 + int(sz / 600)))
     out.append(cirrus()); return out
 
 

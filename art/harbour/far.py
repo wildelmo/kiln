@@ -203,7 +203,7 @@ def build(seed=11):
     # other islands of the archipelago, far out
     for a in ((-420, 900, -8, 150, 120, 'jar'), (-250, 1500, -8, 220, 90, 'bowl'), (520, 1300, -8, 200, 160, 'cup'), (900, 700, -8, 130, 100, 'jar'), (-1400, 500, -8, 260, 180, 'cup'), (300, 2600, -8, 380, 260, 'jar'), (-900, -1200, -8, 260, 150, 'bowl'), (1200, -900, -8, 240, 190, 'cup')):
         V(*a[:5], kind=a[5], seg=64)
-    jar = objs[7]; mk = giant(96, 120, tops[7][2] - 1.2, -math.atan2(96, 120 + 3.4)); tops[7] = (*tops[7][:4], [(96, 120, 13)])
+    # (a kneeling statue stood on objs[7] here; at this distance it read as a lump, so the jar carries town like the others)
     print('town', town(R, tops))
     # the kiln: a bottle of cobalt glaze, fire at its mouth and breaking from its foot
     bprof = [(8.6, 0), (9.2, 4), (9.0, 12), (7.6, 19), (5.0, 25), (3.5, 29), (3.3, 35), (3.9, 37.5), (3.6, 38.2), (2.9, 37.6), (2.8, 30)]

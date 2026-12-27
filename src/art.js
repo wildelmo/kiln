@@ -6,7 +6,7 @@ import { KTX2Loader } from '../vendor/jsm/loaders/KTX2Loader.js';
 import { U, COMMON } from './shader.js';
 
 const q = new URLSearchParams(location.search);
-export const ART = { creatures: ['crab'], on: (document.documentElement.dataset.art === '2' || q.get('art') === '2') && q.get('art') !== '1', dir: 'assets/h/', sets: {}, mesh: {} };
+export const ART = { creatures: ['crab', 'hound', 'cup', 'plate', 'doll', 'lob', 'heron', 'bull', 'giant'], on: (document.documentElement.dataset.art === '2' || q.get('art') === '2') && q.get('art') !== '1', dir: 'assets/h/', sets: {}, mesh: {} };
 
 let ktx;
 export function initArt(renderer) { ktx = new KTX2Loader().setTranscoderPath(new URL('../vendor/jsm/libs/basis/', import.meta.url).href).detectSupport(renderer); ART.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); }
@@ -64,7 +64,7 @@ const SET_VERT = /* glsl */`
 // static scenery: baked colour, world-space normal and masks, plus a lightmap (rgb: sky and bounce light, a: how much sun gets through)
 const SET_FRAG = /* glsl */`
   precision highp float; precision highp sampler2DShadow;
-  uniform sampler2D uC,uN,uM,uL,uTex; uniform samplerCube uEnv; uniform sampler2DShadow uShadow;
+  uniform sampler2D uC,uN,uM,uL,uTex,uDet; uniform samplerCube uEnv; uniform sampler2DShadow uShadow;
   uniform vec3 uSun,uSunC; uniform float uTime,uEncode,uEnvLod,uSunK;
   varying vec2 vUv; varying vec3 vW; varying vec3 vS;
   ${COMMON} ${LIGHT} ${SHADOW} ${SEA}
@@ -78,6 +78,12 @@ const SET_FRAG = /* glsl */`
     #else
       vec4 c4=texture2D(uC,vUv), n4=texture2D(uN,vUv), m4=texture2D(uM,vUv);
       vec3 N=normalize(n4.xyz*2.-1.), alb=c4.rgb; float ao=m4.r, rough=m4.g, metal=m4.b, hot=m4.a;
+      #ifdef DETAIL
+        // closer than the baked maps can show: crazing, scuffs and the orange peel of the glaze, laid on in world space and faded out by distance
+        { vec3 E=cameraPosition-vW; float k=clamp(1.5-dot(E,E)*.016,0.,1.), gz=(1.-smoothstep(.30,.62,rough))*(1.-metal);
+          if (k>0.) { vec4 d=texture2D(uDet,vW.xz*1.3); alb=mix(alb,alb*vec3(.46,.38,.30),d.r*gz*k*.75); rough=clamp(rough+((d.g-.5)*.22+d.r*.25)*k,.02,1.);
+            N=normalize(N-vec3(d.b-.5,0.,d.a-.5)*(.9*gz*k)); } }
+      #endif
       float nv=clamp(dot(N,V),0.,1.), nl=clamp(dot(N,uSun),0.,1.);
       vec3 sun=uSunC*uSunK*vis; if (vW.y<uSea) sun*=caustic(vW);
       vec3 F0=mix(vec3(.04),alb,metal);
@@ -160,7 +166,8 @@ const POT_FRAG = /* glsl */`
         else if (sk<3.5) { t=vec3(.74,.68,.57)*(.6+.6*l); rough=mix(rough,.85,skinM); }
         else if (sk<4.5) t=vec3(.05,.04,.036)*(.5+l);
         else if (sk<5.5) t=vec3(.06,.36,.20)*(.45+1.1*l);
-        else t=vec3(.28,.07,.55)*(.45+1.1*l);
+        else if (sk<6.5) t=vec3(.28,.07,.55)*(.45+1.1*l);
+        else t=vI.rgb*(.45+1.1*l);                 // 7: any colour, for prize jars
         alb=mix(alb,t,skinM); }
     #endif
     vec3 V=normalize(cameraPosition-vW); float nv=clamp(dot(N,V),0.,1.), nl=clamp(dot(N,uSun),0.,1.);
@@ -193,7 +200,7 @@ const POT_FRAG = /* glsl */`
     gl_FragColor=vec4(c,1.);
   }`;
 
-export const AU = { uEnvLod: { value: 6.5 }, uIrrLod: { value: 7. }, uSunK: { value: .42 }, uSea: { value: -999 }, uWat: { value: null }, uFloorL: { value: null }, uFloorK: { value: 0 } };
+export const AU = { uEnvLod: { value: 6.5 }, uIrrLod: { value: 7. }, uSunK: { value: .42 }, uSea: { value: -999 }, uWat: { value: null }, uDet: { value: null }, uFloorL: { value: null }, uFloorK: { value: 0 } };
 // level i lights its creatures from a baked probe (art places) or from the cube the old renderer photographs
 export function probe(o) { const baked = !!o.env; AU.uEnvLod.value = baked ? 5 : 6.5; AU.uIrrLod.value = baked ? 6 : 7; AU.uFloorL.value = o.floorL || null; AU.uFloorK.value = o.floorK || 0; }
 export function setMat(set, light, defines = {}) {
@@ -211,5 +218,13 @@ export function potMat(set, { skins = true, extra = {} } = {}) {
 
 // creatures: geometry per rig part, one texture set and one material per species
 export async function loadCreatures(names) {
-  const out = {}; await Promise.all(names.map(async (n) => { const [geo, set] = await Promise.all([loadMeshes(n, { plain: true }), loadSet(n)]); out[n] = { geo, mat: potMat(set), swatch: geo._meta.swatch }; })); return out;
+  const out = {}; await Promise.all(names.map(async (n) => { try { const [geo, set] = await Promise.all([loadMeshes(n, { plain: true }), loadSet(n)]); out[n] = { geo, mat: potMat(set), swatch: geo._meta.swatch }; } catch (e) { console.warn('no baked art for', n, '- using the old model'); } })); return out;
+}
+
+// what the player holds: guns, boomerang and prize jar in one set, the three hand poses in another
+export async function loadGear() {
+  let g, h, gs, hs;
+  try { [g, h, gs, hs] = await Promise.all([loadMeshes('gear'), loadMeshes('hand'), loadSet('gear'), loadSet('hand')]); } catch (e) { console.warn('gear art missing, using the old models', e); return (ART.gear = null); }
+  const jar = (col) => { const m = potMat(gs); m.uniforms.uTint = { value: new THREE.Vector4(col.r, col.g, col.b, 7) }; return m; };
+  return (ART.gear = { g, h, gm: potMat(gs, { skins: false }), hm: potMat(hs, { skins: false }), jar });
 }

@@ -1,20 +1,20 @@
-"""The hound: a wine ewer on four broken handles, its pouring lip a muzzle. Stoneware under a black-brown iron glaze
-that breaks to rust on every edge; the old break along its back is mended with gold."""
+"""The hound: a wine ewer on four broken handles, its pouring lip a muzzle. White ware, crazed all over, with cobalt glaze
+tipped along its back and run down its flanks; the old breaks are mended with gold. (After the concept sheet, round 2.)"""
 import sys; sys.path.insert(0, '/home/claude/kiln/art')
 from creature import *
 
 FINAL = '--final' in sys.argv
 reset(48); C = Creature('hound', 2048 if FINAL else 1024); U = C.B.util
-STONE = (.33, .25, .19)
-gz = dict(body=STONE, glaze=(.030, .020, .015), glaze_thin=(.46, .17, .045), glaze_deep=(.010, .009, .010), glaze_attr='glaze', soot_attr='soot', drip=.05, craze=0., craze_stain=0., wear=.8, grime=.35,
-          rings=140., gloss=.055, gold_attr='gold', crack=5.5, speck=.8)
+CLAY = (.60, .54, .47)
+gz = dict(body=CLAY, glaze=(.80, .79, .74), glaze_attr='glaze', soot_attr='soot', drip=.05, craze=27., craze_stain=.8, craze_cover=.12, craze_w=.045, wear=.8, grime=.6,
+          rings=0., gloss=.06, gold_attr='gold', crack=5., speck=.6, pour_attr='pour', pour_k=(5.4, 4.0, 1.55), pour_drip=.06)
 m_out = mats.ceramic('hound_out', U, hot_attr=None, crack_seed=3., **gz)
 m_in = mats.ceramic('hound_in', U, body=(.09, .065, .055), glaze_attr=None, glazed=0., rings=90., grime=.6, hot_attr='hot', skin=0.)
-m_brk = mats.ceramic('hound_break', U, body=(.52, .40, .31), glaze_attr=None, glazed=0., rings=0., grime=.25, hot_attr='hot', skin=0., speck=1.)
+m_brk = mats.ceramic('hound_break', U, body=(.66, .60, .52), glaze_attr=None, glazed=0., rings=0., grime=.25, hot_attr='hot', skin=0., speck=1.)
 m_lava = mats.lava('hound_lava', U, crust=.7, scale=.30)
 m_ember = mats.lava('hound_ember', U, crust=1.05, scale=.17, gain=.75)
-def attrs(o, glaze=lambda p, n: 1., soot=lambda p, n: 0., hot=lambda p, n: 0., gold=lambda p, n: 0.):
-    paint(o, 'glaze', glaze); paint(o, 'soot', soot); paint(o, 'hot', hot); paint(o, 'gold', gold); return o
+def attrs(o, glaze=lambda p, n: 1., soot=lambda p, n: 0., hot=lambda p, n: 0., gold=lambda p, n: 0., pour=lambda p, n: -1.):
+    paint(o, 'glaze', glaze); paint(o, 'soot', soot); paint(o, 'hot', hot); paint(o, 'gold', gold); paint(o, 'pour', pour); return o
 def lay(o): xf(o, rot=(math.pi / 2, 0, 0)); apply_xf(o); return o      # a thrown form stood on its foot -> lying along the spine, mouth forward
 
 # ---- body: the ewer, foot to the rear, deep in the chest, tucked at the waist
@@ -33,12 +33,12 @@ for sx in (-1, 1):                                                              
     c = blob('c', .06, 2, .35, 10., 20 + sx, loc=(sx * .23, .34, .33)); c.data.materials.append(m_brk); boolean(h, c); stubs.append(h)
 body = join([body, core] + stubs, 'body'); lay(body)
 attrs(body, glaze=lambda p, n: (p.y - -.50) / -.06 if p.y > .40 else 1., soot=lambda p, n: max(0., 1 - math.hypot(p.x - .27, p.y + .27, p.z - .05) / .2) * .9,
-      hot=lambda p, n: max(0., 1 - math.hypot(p.x, p.y + .26, p.z) / .30) ** 1.2, gold=lambda p, n: 1. if p.z > .02 else 0.)
+      hot=lambda p, n: max(0., 1 - math.hypot(p.x, p.y + .26, p.z) / .30) ** 1.2, gold=lambda p, n: 1., pour=lambda p, n: (p.z - .10 + .04 * math.sin(p.y * 9)) / .14)
 C.part('body', body)
 
 # ---- neck: three collars thrown one inside the next
 neck = tube('neck', [(0, .10, -.10, .150), (0, -.02, -.02, .142), (0, -.16, .09, .125), (0, -.31, .21, .108)], seg=16, sub=18, shape=lambda a, t: 1 + .13 * abs(math.sin(t * math.pi * 3)) ** .7 - .05 * t)
-neck.data.materials.append(m_out); attrs(neck, soot=lambda p, n: .3, gold=lambda p, n: 0.); C.part('neck', neck)
+neck.data.materials.append(m_out); attrs(neck, soot=lambda p, n: .15, gold=lambda p, n: 1., pour=lambda p, n: math.sin(p.y * 62.) * 1.2 - .55); C.part('neck', neck)   # a blue band in the hollow of each collar
 
 # ---- head: a pitcher on its side. The cranium is whole; the pouring lip is split into jaws
 def fangs(n, seed, lo, hi, start):
@@ -58,30 +58,35 @@ for sx in (-1, 1):
     e = sherd('ear', [(sx * .085, .03, .10), (sx * .125, .10, .20), (sx * .15, .20, .30), (sx * .15, .30, .37)], .12, .014, .7, 40 + sx, nu=4, nv=8, mats_idx=(0, 0, 1), out=(sx, -.2, .35)); e.data.materials.append(m_out); e.data.materials.append(m_brk); ears.append(e)
 head = join([skull, up, fire] + ears, 'head')
 attrs(head, soot=lambda p, n: max(0., 1 - math.hypot(abs(p.x) - .095, p.y + .045, p.z - .125) / .09) * .9 + (.5 if n.z < -.3 and p.y < -.1 else 0.),
-      hot=lambda p, n: max(0., 1 - math.hypot(p.x, p.y + .02, p.z - .03) / .17) ** 1.3 + (.35 * max(0., 1 - (-p.y - .1) / .5) if n.z < -.2 else 0.), gold=lambda p, n: 0.)
+      hot=lambda p, n: max(0., 1 - math.hypot(p.x, p.y + .02, p.z - .03) / .17) ** 1.3 + (.35 * max(0., 1 - (-p.y - .1) / .5) if n.z < -.2 else 0.), gold=lambda p, n: 1.,
+      pour=lambda p, n: (p.z - .095 - .05 * max(0., -p.y - .15)) / .05)
 C.part('head', head)
 
 jaw = half_shell('jaw', [(.02, -.02), (.09, -.01), (.128, .09), (.118, .26), (.098, .44), (.082, .60), (.074, .70), (.080, .765)], math.pi - 1.45, math.pi + 1.45, 14, fangs(NS, 11, .03, .065, 4), .015, smooth_n=NS,
                  wob=lambda a, t: 1 - .12 * abs(math.sin(a)) ** 2 * min(1., t * 2.2))
 jaw.data.materials.append(m_out); jaw.data.materials.append(m_in); jaw.data.materials.append(m_brk); move(jaw, (0, 0, -.015))
+dr = []
+for x, y, L in ((-.045, -.58, .10), (.03, -.70, .16), (.06, -.42, .07)):                                                                        # the fire runs out between its teeth
+    d = tube('drip', [(x, y, -.035, .012), (x, y - .004, -.05, .011), (x, y - .004, -.05 - L * .6, .007), (x, y - .004, -.05 - L, .013)], seg=6, sub=8); d.data.materials.append(m_lava); dr.append(d)
+jaw = join([jaw] + dr, 'jaw')
 attrs(jaw, soot=lambda p, n: .5 if n.z > .3 else 0., hot=lambda p, n: .3 * max(0., 1 - (-p.y) / .4) if n.z > .2 else 0.)
 C.part('jaw', jaw)
 
 # ---- tail: the ewer's spout
 tail = tube('tail', [(0, -.04, -.05, .060), (0, .10, .15, .052), (0, .18, .37, .040), (0, .11, .57, .028), (0, .0, .63, .022)], seg=10, sub=16, cap=False); mod(tail, 'SOLIDIFY', thickness=.008, offset=-1.)
-tail.data.materials.append(m_out); attrs(tail, soot=lambda p, n: max(0., (p.z - .5) / .1) * .7); C.part('tail', tail)
+tail.data.materials.append(m_out); attrs(tail, soot=lambda p, n: max(0., (p.z - .5) / .1) * .7, pour=lambda p, n: (p.z - .30) / .07); C.part('tail', tail)
 
 # ---- legs: a pulled handle for a thigh, a long sherd for a shin, a coal in each joint
 for i in range(4):
     front = i < 2; sx = -1 if i % 2 == 0 else 1; R = random.Random(i * 5 + 2); kn = C.world['shin%d' % i] - C.world['leg%d' % i]
     th = tube('th', [(0, -kn.y * .25, .09, .050), (0, 0, .0, .062), (sx * .015, kn.y * .55, kn.z * .5, .054 + R.uniform(-.004, .004)), (0, kn.y, kn.z, .042)], seg=14, sub=10, flat=.72, shape=strap); th.data.materials.append(m_out); th.data.materials.append(m_brk)
     e = blob('e', .050, 2, .22, 16., i, loc=(0, 0, 0)); smooth(e); e.data.materials.append(m_ember); th = join([th, e], 'th')
-    attrs(th, soot=lambda p, n: .8 * max(0., 1 - math.hypot(p.y, p.z) / .09) + .8 * max(0., 1 - math.hypot(p.y - kn.y, p.z - kn.z) / .07)); C.part('leg%d' % i, th)
+    attrs(th, soot=lambda p, n: .8 * max(0., 1 - math.hypot(p.y, p.z) / .09) + .8 * max(0., 1 - math.hypot(p.y - kn.y, p.z - kn.z) / .07), gold=lambda p, n: 1., pour=lambda p, n: (p.z - kn.z * .30) / .05); C.part('leg%d' % i, th)
     gz_ = C.world['shin%d' % i].z; fw = -.07 if front else .10
     sh = sherd('sh', [(0, 0, .04), (0, fw, -gz_ * .45), (0, fw * .6, -gz_ * .8), (0, -.01 if front else .03, -gz_ + .004)], .115 + R.uniform(-.01, .015), .018, .5, i + 60, nu=5, nv=14, mats_idx=(0, 0, 1), out=(sx, 0, .1))
     sh.data.materials.append(m_out); sh.data.materials.append(m_brk)
     e = blob('e', .042, 2, .22, 16., i + 9); smooth(e); e.data.materials.append(m_ember); sh = join([sh, e], 'sh')
-    attrs(sh, glaze=lambda p, n: n.x * sx * 2.4 - .2 + (p.z + gz_ * .55) * 3 + .25 * math.sin(p.y * 60 + i), soot=lambda p, n: max(0., 1 - math.hypot(p.y, p.z) / .08) * .9); C.part('shin%d' % i, sh)
+    attrs(sh, glaze=lambda p, n: n.x * sx * 2.4 - .2 + (p.z + gz_ * .55) * 3 + .25 * math.sin(p.y * 60 + i), soot=lambda p, n: max(0., 1 - math.hypot(p.y, p.z) / .08) * .9, gold=lambda p, n: 1., pour=lambda p, n: (-p.z - gz_ * .66) / .05); C.part('shin%d' % i, sh)
 for o in C.objs(): smooth(o, math.radians(46))
 
 

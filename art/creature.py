@@ -108,3 +108,29 @@ def lid_shell(name, inner, outer, seg, m_out, m_in, m_break, rim=None, wob=None,
     b = lathe(name + '_b', [pi[-1], po[0]], seg, warp=lambda an, r, z, j, i: (r * w(an, z), z - rim[i])); b.data.materials.append(m_break)
     c = lathe(name + '_o', po, seg, warp=lambda an, r, z, j, i: (r * w(an, z), z - (rim[i] if j == 0 else 0))); c.data.materials.append(m_out)
     o = join([c, a, b], name); cleanup(o, 1e-4); return o
+
+
+def jag(rx, rz, n, seed, long=.62, lop=.18, cz=0., side=.35):
+    """Outline of a hole smashed through a pot wall, in the XZ plane: a lopsided oval whose edge keeps long sherds of the wall
+    standing in from above and below like teeth. Returns [(x, z)]. `long` is the longest tooth as a share of the radius."""
+    R = random.Random(seed); pts = []; ph = R.uniform(0, 6.28)
+    for i in range(n):
+        a0 = i / n * math.tau; a1 = (i + 1) / n * math.tau; am = (a0 + a1) / 2 + R.uniform(-.12, .12) * (a1 - a0)
+        rad = lambda a: 1 + lop * math.sin(a + ph) + .07 * math.sin(a * 3 + ph * 2) + R.uniform(-.035, .035)
+        up = abs(math.sin(am)) ** .6                                             # teeth stand from the top and bottom edges, the sides stay ragged
+        L = long * R.uniform(.3, 1.) ** 1.6 * (side + (1 - side) * up) * (0. if R.random() < .2 else 1.)
+        w = (a1 - a0) * R.uniform(.10, .21)
+        for a, k in ((a0 + (a1 - a0) * .04, 1.), (am - w, 1. + R.uniform(-.03, .05)), (am + R.uniform(-.25, .25) * w, 1 - L), (am + w, 1. + R.uniform(-.03, .05))):
+            r = rad(a) * k; pts.append((math.cos(a) * rx * r, cz + math.sin(a) * rz * r))
+    return pts
+
+
+def stamp(name, outline, y0, y1, mat=None):
+    """Cutter: the outline (XZ) pushed through along Y from y0 to y1."""
+    bm = bmesh.new(); a = [bm.verts.new((x, y0, z)) for x, z in outline]; b = [bm.verts.new((x, y1, z)) for x, z in outline]; n = len(a)
+    fa = bm.faces.new(a); fb = bm.faces.new(b[::-1])
+    for i in range(n): bm.faces.new((a[(i + 1) % n], a[i], b[i], b[(i + 1) % n]))
+    bmesh.ops.triangulate(bm, faces=[fa, fb], ngon_method='EAR_CLIP'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = new_obj(name, bm)
+    if mat: o.data.materials.append(mat)
+    return o
