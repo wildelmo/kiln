@@ -1,0 +1,17 @@
+job 13: hands.py --final
+exit 0 after 61 s
+
+00:01.515  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+hand tris {'open': 10992, 'grip': 10992, 'fist': 10992}
+  bake EMIT x3 24spp 3.0s
+  bake EMIT x3 4spp 2.6s
+  bake EMIT x3 4spp 2.6s
+  bake EMIT x3 4spp 2.5s
+  bake NORMAL x3 4spp 2.6s
+  ktx hand_c.ktx2 1728 KB
+  ktx hand_n.ktx2 2699 KB
+  ktx hand_m.ktx2 2069 KB
+  kmesh hand.kmesh: 3 meshes, 25664 verts, 32976 tris, 669 KB
+01:00.453  render           | Saved: 'D:\git-home\kiln-render\.tmp\hand_a.png'
+rendered D:\git-home\kiln-render\.tmp/hand_a.png 1.8 s
