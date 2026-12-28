@@ -6,6 +6,7 @@
 4 harbour/sky.py --q 1
 18 harbour/band.py --q 1
 19 harbour/env.py
+20 ship
 5 giant.py --final
 6 bull.py --final
 7 hound.py
