@@ -4,16 +4,15 @@
 import * as THREE from 'three';
 import { ART, AU, loadTex, loadSet, loadMeshes, loadEnv, loadCube, setMat, potMat, sea5Mat, skyCubeMat } from './art.js';
 import { STAGE } from './stage.js';
-import { COLOSSUS } from './colossus_rig.js';
+import { COLOSSUS, POSES } from './colossus_rig.js';
 
 export const SEA5 = -70;                        // the sea, in metres from the plate's floor
-export const MAKER = [0, -15.5, -34.6];         // where his waist is: chest at the player's eye, head above
-// how he sleeps (rotations of rig parts, radians). The fight should start him from this, so nothing jumps when he wakes.
-export const SLEEP = { torso: [.10, 0, 0], hips: [-.10, 0, 0], head: [.42, .10, 0] };
+export const MAKER = [0, -8, -34.6];            // where his waist is (the fight's HOME in src/maker.js): his heart a little above the player's eyes, clear of the rim
 
 let A = null;
 export async function loadSummit() {
-  const opt = (p) => p.catch(() => null);        // pieces still being made do not stop the level from loading
+  // the tower top (art/summit/build.py) has to be there, or the old terrace stays: a plate hanging in the sky is no level. ?summit shows the place without it, for work in progress
+  const force = new URLSearchParams(location.search).has('summit'), opt = (p) => p.catch((e) => { if (force) return null; throw e; });
   const [sky, env, fl, tm, ts, tl, rm, rs, rl] = await Promise.all([loadCube('sky5'), loadEnv('env5'), opt(loadTex('floor5_l')),
     opt(loadMeshes('top')), opt(loadSet('top')), opt(loadTex('top_l')), opt(loadMeshes('rim5')), opt(loadSet('rim5')), opt(loadTex('rim5_l'))]);
   A = { sky, env, fl, tm, ts, tl, rm, rs, rl };
@@ -23,7 +22,7 @@ export async function loadSummit() {
 function statue() {
   const geo = ART.mesh.colossus, set = ART.sets.colossus, root = new THREE.Group(); if (!geo || !set) return root;
   const mat = potMat(set, { giant: true }), nodes = []; mat.uniforms.uTint.value.set(0, 0, 0, 0);   // no damage, no heat, his own glaze
-  for (const p of COLOSSUS) { const o = new THREE.Mesh(geo[p.name], mat); o.position.set(...p.pos); o.frustumCulled = false; o.renderOrder = 1; (p.parent === null ? root : nodes[COLOSSUS.findIndex((q) => q.name === p.parent)]).add(o); nodes.push(o); if (SLEEP[p.name]) o.rotation.set(...SLEEP[p.name]); }
+  for (const p of COLOSSUS) { const o = new THREE.Mesh(geo[p.name], mat); o.position.set(...p.pos); o.frustumCulled = false; o.renderOrder = 1; (p.parent === null ? root : nodes[COLOSSUS.findIndex((q) => q.name === p.parent)]).add(o); nodes.push(o); if (POSES.sleep[p.name]) o.rotation.set(...POSES.sleep[p.name]); }
   root.position.set(...MAKER); return root;
 }
 
@@ -36,9 +35,9 @@ function summit() {
   const wg = new THREE.PlaneGeometry(1500, 1500, 1, 1); wg.rotateX(-Math.PI / 2); const sea = add(home, wg, sea5Mat(MAKER), 5); sea.position.y = SEA5; sea.updateMatrix();
   const st = statue(); home.add(st); let v = 0;
   return { home, fixed, casters: [], env: A.env, floorL: fl, floorK: .495 / 15.7, statue: st, tick(dt, t, G) {
-    st.visible = STAGE.asleep !== false && !G?.cs?.some((c) => c.kind === 'colossus');
-    // the plate climbs by the scenery sinking: to STAGE.lift metres if the fight sets it, else the old boss's thirteen
-    const want = STAGE.lift ?? (STAGE.stop ? 13 : 0), left = want - STAGE.rise; if (Math.abs(left) > .004) { const top = want ? 3 : 5; v += Math.max(-dt * 2.4, Math.min(dt * 2.4, Math.sign(left) * Math.min(top, Math.sqrt(Math.abs(left) * 4)) - v)); STAGE.rise += v * dt; if (Math.abs(want - STAGE.rise) < .03) { STAGE.rise = want; v = 0; } }
+    st.visible = STAGE.asleep !== false && !G?.cs?.some((c) => c.kind === 'colossus');           // the fight puts the real one on stage from the first wave; this one is for a build without it
+    // the plate climbs by the scenery sinking. The fight drives STAGE.rise itself while STAGE.held is set
+    const want = STAGE.held ? STAGE.rise : STAGE.stop ? 13 : 0, left = want - STAGE.rise; if (Math.abs(left) > .004) { const top = want ? 3 : 5; v += Math.max(-dt * 2.4, Math.min(dt * 2.4, Math.sign(left) * Math.min(top, Math.sqrt(Math.abs(left) * 4)) - v)); STAGE.rise += v * dt; if (Math.abs(want - STAGE.rise) < .03) { STAGE.rise = want; v = 0; } }
   } };
 }
 

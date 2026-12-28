@@ -181,7 +181,7 @@ const POT_FRAG = /* glsl */`
         alb=mix(alb,alb*vec3(.50,.42,.34),line*gz*.8); rough=clamp(rough+line*.22,.02,1.); }
     #endif
     #ifdef SKINS
-      // from vI.w: 1 solid blue glaze (bulletproof), 2 powder red, 3 raw white clay, 4 fired black, 5 quick green, 6 violet
+      // from vI.w: 1 solid blue glaze (bulletproof), 2 powder red, 3 raw white clay, 4 fired black, 5 quick green, 6 violet, 7 any colour, 8 the Maker asleep
       float sk=floor(vI.w+.5);
       if (sk>.5) { float l=dot(alb,vec3(.3,.5,.2)); vec3 t=alb;
         if (sk<1.5) { t=vec3(.007,.020,.15)*(.25+1.5*l); rough=mix(rough,.05,skinM); }             // dipped whole in cobalt: deep, wet, mirrors the sky; the ware under it still shows as light and dark
@@ -190,7 +190,8 @@ const POT_FRAG = /* glsl */`
         else if (sk<4.5) t=vec3(.05,.04,.036)*(.5+l);
         else if (sk<5.5) t=vec3(.06,.36,.20)*(.45+1.1*l);
         else if (sk<6.5) { t=vec3(.15,.035,.30)*(.3+1.3*l); rough=mix(rough,.08,skinM); }             // aubergine glaze
-        else t=vI.rgb*(.45+1.1*l);                 // 7: any colour, for prize jars
+        else if (sk<7.5) t=vI.rgb*(.45+1.1*l);     // 7: any colour, for prize jars
+        else t=alb;                                // 8: the Maker asleep, in his own glaze with his fires out (8 to 8.4: kindling)
         alb=mix(alb,t,skinM); }
     #endif
     vec3 V=normalize(cameraPosition-vW); float nv=clamp(dot(N,V),0.,1.), nl=clamp(dot(N,uSun),0.,1.);
@@ -208,6 +209,12 @@ const POT_FRAG = /* glsl */`
 
     // ---- fire: the molten core, cracks that open with damage, the blaze before an attack
     float n2=texture2D(uTex,uv*3.1+vec2(uTime*.021,-uTime*.05)).b;
+    #if defined(GIANT) && defined(SKINS)
+      // his fires can be out: while he sleeps (skin 8, kindling as it climbs to 8.4) and once he has set (skin 3). What was melt is clinker then
+      float lit = sk>7.5 ? clamp((vI.w-8.)*2.5,0.,1.) : (sk>2.5&&sk<3.5 ? 0. : 1.);
+      if (hot>.02&&lit<1.) c=mix(c,vec3(.050,.040,.036)*(.35+1.3*texture2D(uTex,uv*3.1).b)*(sun*nl+irr*ao),smoothstep(.02,.30,hot)*(1.-lit));
+      hot*=lit;
+    #endif
     if (hot>.02) { float k=clamp(hot*(.72+n2*.42),0.,1.); c=mix(c,lava(k),smoothstep(.02,.30,hot)); }      // the bake draws the fire; the noise only makes it breathe
     #ifdef SKINS
       if (sk>.5&&sk<1.5) c+=vec3(.05,.20,.85)*pow(1.-nv,3.)*skinM*.6;

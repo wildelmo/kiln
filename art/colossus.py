@@ -261,7 +261,7 @@ def fk(root, local):
     return W
 
 
-ROOT = Matrix.Translation((0, 34.6, -15.5))              # where he stands in the last level: Blender axes, the plate's floor at the origin
+ROOT = Matrix.Translation((0, 34.6, -8.))              # where he stands in the last level: Blender axes, the plate's floor at the origin
 def pose(kind):
     """Rotation of every part that moves, about its pivot, for a named pose.
     sleep: as the level finds him, bowed over the terrace, his hand standing on its fingertips round the far rim of the plate.
