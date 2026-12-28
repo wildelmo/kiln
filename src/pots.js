@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Geo, ss, lerp } from './geo.js';
 import { rng } from './textures.js';
+import { COLOSSUS } from './colossus_rig.js';
 const PI = Math.PI, TAU = PI * 2;
 const BONE = '#d9ccb0', CREAM = '#e9dfca', COBALT = '#1230a4', TERRA = '#8f3f22', CEL = '#7f9a80', OX = '#5a0f0c';
 
@@ -198,6 +199,12 @@ species('grip', 1, { hp: 60, score: 800, radius: 9, boss: 1, reach: 1.4 }, (part
   const m = { body: '#efe9dc', glaze: '#e4dcc9', rough: .5, uvs: .5, gold: .8 };
   [-1.18, -.78, .78, 1.18, .36].forEach((a, i) => part('fing' + i, null, [Math.sin(a) * 8.5, -1, -Math.cos(a) * 8.5], 10, (g) => { g.at(0, 0, 0, 0, -a); const k = i === 4 ? 1.15 : 1; g.mat(m).tube([[0, -3, -1.3, 1.0 * k], [0, .3, -1.35, .92 * k], [0, 2.3, -.85, .90 * k], [0, 2.75, .55, .80 * k], [0, 1.75, 1.75, .74 * k], [0, .95, 2.25, .58 * k]], { seg: 20, sub: 26 }); for (const [y, z] of [[2.62, -.2]]) g.mat({ body: '#c08a34', metal: 1, rough: .3, uvs: 1 }).at(0, y, z, .9).lathe([[.8 * k, -.1], [.95 * k, -.08], [.95 * k, .08], [.8 * k, .1]], { seg: 22, smooth: 6 }).end(); g.mat({ body: '#f6f1e4', rough: .3, uvs: 1 }).at(0, 1.95, 2.25, 1.0).ball(.44 * k, { seg: 14, rows: 8, sy: .3 }).end(); g.end(); }, { limb: 1 }));
 });
+// the Maker as he really is: a colossus 170 m tall whose hand is as big as the plate. The skeleton (names, pivots, boxes, tips) is generated
+// by art/colossus.py into colossus_rig.js; until his baked art is loaded each part is drawn as a plain shape that fills its box
+species('colossus', 1, { hp: 400, score: 20000, radius: 15, boss: 1, reach: 0, rig: COLOSSUS }, (part) => {
+  const m = { body: '#efe9dc', glaze: '#e4dcc9', rough: .5, uvs: .2, gold: .3 }, hot = { hot: 1, uvs: .4 };
+  for (const p of COLOSSUS) part(p.name, p.parent, p.pos, p.hp, (g) => { const c = p.min.map((v, i) => (v + p.max[i]) / 2), h = p.min.map((v, i) => (p.max[i] - v) / 2); g.mat(/fire|heart/.test(p.name) ? hot : m).at(c[0], c[1], c[2], 0, 0, 0, h).ball(1, { seg: 14, rows: 8 }).end(); }, { tip: p.tip, vital: p.name === 'torso' ? 1 : 0 });
+});
 // a dinner plate, thrown for sport
 species('plate', 1, { hp: 1, score: 75, radius: .3 }, (part) => {
   part('body', null, [0, 0, 0], 1, (g) => g.at(0, 0, 0, PI / 2).mat({ body: CREAM, glaze: COBALT, rough: .3, uvs: 3, gold: .3 }).lathe([[0, -.03], [.14, -.03], [.16, -.05], [.18, -.03], [.27, .01], [.30, .03], [.29, .045], [.26, .03], [.17, 0], [0, 0]], { seg: 28, smooth: 20, d: (a, y, p) => { const q = Math.hypot(p[0], p[2]); return Math.max((q - .25) * 40, (.02 - Math.abs(q - .13)) * 40); } }).end(), { vital: 1 });
@@ -318,7 +325,7 @@ export class PotShop {
       m.setColorAt(m.addInstance(0), this.c); m.deleteInstance(0); this.subs.push(m);
     };
     make(Object.values(S).filter((s) => !art[s.name]), material, max);
-    for (const [name, a] of Object.entries(art)) { const s = S[name]; for (const p of s.parts) { if (!a.geo[p.name]) throw new Error('no model for ' + name + '.' + p.name); if (!p.geo.boundingBox) p.geo.computeBoundingBox(); p.h0 = p.geo.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.4); p.geo = a.geo[p.name]; } make([s], a.mat, a.max || 600, a.swatch || [.5, .5]); for (const p of s.parts) p.h.max(p.h0); s.art = 1; } // a new part is never a smaller target than four fifths of the old one
+    for (const [name, a] of Object.entries(art)) { const s = S[name]; for (const p of s.parts) { if (!a.geo[p.name]) throw new Error('no model for ' + name + '.' + p.name); if (!p.geo.boundingBox) p.geo.computeBoundingBox(); p.h0 = p.geo.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.4); p.geo = a.geo[p.name]; } make([s], a.mat, a.max || 600, a.swatch || [.5, .5]); for (const p of s.parts) p.h.max(p.h0); if (s.rig) for (const p of s.parts) { const r = s.rig.find((x) => x.name === p.name); p.c.set(r.min[0] + r.max[0], r.min[1] + r.max[1], r.min[2] + r.max[2]).multiplyScalar(.5); p.h.set(r.max[0] - r.min[0], r.max[1] - r.min[1], r.max[2] - r.min[2]).multiplyScalar(.5); } s.art = 1; } // a new part is never a smaller target than four fifths of the old one
     this.mesh = this.subs[0]; this.meshes = this.subs; this.crumb = S.crab.parts[0].shards[0];
   }
   add(id) { const m = this.subs[id >> 20], i = m.addInstance(id & (K - 1)); m.setColorAt(i, this.c.set(0, 0, 0, 0)); return (id >> 20) * K + i; }

@@ -8,7 +8,7 @@ export async function loadHarbour() {
   const lin = (n, wrap) => loadTex(n).then((t) => { if (wrap) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; } return t; });
   const [fm, dm, bm, fs, ds, fl, dl, bl, wat, sky, env, band, b0, b1, rm, rs, rl, det, foam] = await Promise.all([loadMeshes('floor'), loadMeshes('dock'), loadMeshes('bed'), loadSet('floor'), loadSet('dock'),
     lin('floor_l'), lin('dock_l'), lin('bed_l'), lin('water', true), loadCube('sky'), loadEnv('env'), loadMeshes('band'), lin('band0'), lin('band1'), loadMeshes('reef'), loadSet('reef'), lin('reef_l'), lin('glaze', true), lin('foam')]);
-  A = { fm, dm, bm, fs, ds, fl, dl, bl, wat, sky, env, band, b0, b1, rm, rs, rl, det, foam };
+  A = { fm, dm, bm, fs, ds, fl, dl, bl, wat, sky, env, band, b0, b1, rm, rs, rl, det, foam }; ART.floorL = fl;
 }
 
 function harbour() {

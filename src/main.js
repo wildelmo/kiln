@@ -4,7 +4,8 @@ import { ceramic, U } from './shader.js';
 import { PotShop } from './pots.js';
 import { ART, initArt, loadCreatures, loadGear } from './art.js';
 import { loadHarbour } from './harbour.js';
-import { oldHarbour } from './places.js';
+import { loadSummit } from './summit.js';
+import { oldHarbour, oldTerrace } from './places.js';
 import { FX, Panel, Popups, text, lavaBallMat, INK, CRM, GOLD, RED, DARK, SLATE, RULE } from './fx.js';
 import { AudioKit } from './audio.js';
 import { GunFeel } from './gunfx.js';
@@ -23,7 +24,7 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('dev') });
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 1.75)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(+(q.get('res') || 1.0)); document.body.prepend(renderer.domElement);
   try { await Promise.all([document.fonts.load('700 40px Cinzel'), document.fonts.load('600 40px "Barlow Condensed"')]); } catch { /* fallback face */ }
-  if (ART.on) { try { initArt(renderer); if (!RIDE_ON) await loadHarbour(); } catch (e) { console.warn('the new art did not load, using the old art', e); ART.on = false; ART.failed = true; oldHarbour(); } }   // the new art is the default: a failed download or decode must not stop the game
+  if (ART.on) { try { initArt(renderer); if (RIDE_ON) oldTerrace(); else await Promise.all([loadHarbour(), loadSummit().catch((e) => { console.warn('the new last level did not load, using the old one', e); oldTerrace(); })]); } catch (e) { console.warn('the new art did not load, using the old art', e); ART.on = false; ART.failed = true; oldHarbour(); oldTerrace(); } }   // the new art is the default: a failed download or decode must not stop the game
   if (RIDE_ON) (await import('./ride.js')).install();   // sets up its own level, place and breakable scenery before the world is built
   say('Throwing the harbour', 30); await next(); const L = initLook(renderer);
   say('Firing the creatures', 65); await next(); const art = ART.on ? await loadCreatures(ART.creatures) : {}; const shop = new PotShop(ceramic({ SHADOWED: 1, POTS: 1 }), 900, art); for (const m of shop.meshes) { m.renderOrder = 1; L.scene.add(m); L.dyn.push(m); L.casters.push(m); }

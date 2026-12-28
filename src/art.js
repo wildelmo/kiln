@@ -6,7 +6,7 @@ import { KTX2Loader } from '../vendor/jsm/loaders/KTX2Loader.js';
 import { U, COMMON } from './shader.js';
 
 const q = new URLSearchParams(location.search);
-export const ART = { creatures: ['crab', 'hound', 'cup', 'plate', 'doll', 'lob', 'heron', 'bull', 'giant'], on: (document.documentElement.dataset.art === '2' || q.get('art') === '2') && q.get('art') !== '1', dir: 'assets/h/', sets: {}, mesh: {} };
+export const ART = { creatures: ['crab', 'hound', 'cup', 'plate', 'doll', 'lob', 'heron', 'bull', 'giant', 'colossus'], on: (document.documentElement.dataset.art === '2' || q.get('art') === '2') && q.get('art') !== '1', dir: 'assets/h/', sets: {}, mesh: {} };
 
 let ktx;
 export function initArt(renderer) { ktx = new KTX2Loader().setTranscoderPath(new URL('../vendor/jsm/libs/basis/', import.meta.url).href).detectSupport(renderer); ART.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); }
@@ -138,8 +138,14 @@ const POT_VERT = /* glsl */`
   #ifndef USE_BATCHING
   uniform vec4 uTint;
   #endif
+  #ifdef GIANT
+  varying vec3 vP;
+  #endif
   void main(){
     vUv=uv; mat4 m=modelMatrix;
+    #ifdef GIANT
+      vP=position;
+    #endif
     #ifdef USE_BATCHING
       float id=getIndirectIndex(gl_DrawID); m=m*getBatchingMatrix(id); vI=vec4(0.);
       #ifdef USE_BATCHING_COLOR
@@ -156,14 +162,26 @@ const POT_FRAG = /* glsl */`
   uniform sampler2D uC,uN,uM,uTex,uFloorL; uniform samplerCube uEnv; uniform sampler2DShadow uShadow;
   uniform vec3 uSun,uSunC; uniform float uTime,uEncode,uPulse,uEnvLod,uIrrLod,uSunK,uFloorK;
   varying vec2 vUv; varying vec3 vW; varying vec3 vS; varying vec4 vI; varying vec3 vM0; varying vec3 vM1; varying vec3 vM2; varying vec3 vG;
+  #ifdef GIANT
+  uniform sampler2D uDet; varying vec3 vP;
+  #endif
   ${COMMON} ${LIGHT}
   void main(){
     bool raw = vUv.x>1.5; vec2 uv = raw ? vUv-vec2(2.,0.) : vUv;           // freshly broken faces carry their own normal
     vec4 c4=texture2D(uC,uv), n4=texture2D(uN,uv), m4=texture2D(uM,uv);
     vec3 N = raw ? normalize(vG) : normalize(mat3(vM0,vM1,vM2)*(n4.xyz*2.-1.));
     vec3 alb=c4.rgb; float ao=m4.r, rough=m4.g, metal=m4.b, hot=m4.a, crack=raw?1.:n4.a, skinM=c4.a;
+    #ifdef GIANT
+      // the Maker is 170 m tall and the player stands under his hand: no baked map can hold the crazing of his glaze at both distances. It is laid
+      // on here from the tiling detail map, through each part's own axes so it stays put as he moves: wide cells always, fine ones up close
+      if (!raw && skinM>.5) { vec3 on=abs(n4.xyz*2.-1.); vec2 q = (on.x>on.y&&on.x>on.z) ? vP.zy : (on.y>on.z ? vP.xz : vP.xy);
+        vec3 E=cameraPosition-vW; float near=clamp(1.4-dot(E,E)*.0012,0.,1.), gz=(1.-smoothstep(.30,.62,rough))*(1.-metal);
+        vec4 d=texture2D(uDet,q*.19); float line=d.r;
+        if (near>0.) { vec4 f=texture2D(uDet,q*1.07+.37); line=max(line,f.r*near*.8); rough=clamp(rough+(f.g-.5)*.22*near,.02,1.); }
+        alb=mix(alb,alb*vec3(.50,.42,.34),line*gz*.8); rough=clamp(rough+line*.22,.02,1.); }
+    #endif
     #ifdef SKINS
-      // from vI.w: 1 solid blue glaze (bulletproof), 2 powder red, 3 raw white clay, 4 fired black, 5 quick green, 6 violet
+      // from vI.w: 1 solid blue glaze (bulletproof), 2 powder red, 3 raw white clay, 4 fired black, 5 quick green, 6 violet, 7 any colour, 8 the Maker asleep
       float sk=floor(vI.w+.5);
       if (sk>.5) { float l=dot(alb,vec3(.3,.5,.2)); vec3 t=alb;
         if (sk<1.5) { t=vec3(.007,.020,.15)*(.25+1.5*l); rough=mix(rough,.05,skinM); }             // dipped whole in cobalt: deep, wet, mirrors the sky; the ware under it still shows as light and dark
@@ -172,7 +190,8 @@ const POT_FRAG = /* glsl */`
         else if (sk<4.5) t=vec3(.05,.04,.036)*(.5+l);
         else if (sk<5.5) t=vec3(.06,.36,.20)*(.45+1.1*l);
         else if (sk<6.5) { t=vec3(.15,.035,.30)*(.3+1.3*l); rough=mix(rough,.08,skinM); }             // aubergine glaze
-        else t=vI.rgb*(.45+1.1*l);                 // 7: any colour, for prize jars
+        else if (sk<7.5) t=vI.rgb*(.45+1.1*l);     // 7: any colour, for prize jars
+        else t=alb;                                // 8: the Maker asleep, in his own glaze with his fires out (8 to 8.4: kindling)
         alb=mix(alb,t,skinM); }
     #endif
     vec3 V=normalize(cameraPosition-vW); float nv=clamp(dot(N,V),0.,1.), nl=clamp(dot(N,uSun),0.,1.);
@@ -190,6 +209,12 @@ const POT_FRAG = /* glsl */`
 
     // ---- fire: the molten core, cracks that open with damage, the blaze before an attack
     float n2=texture2D(uTex,uv*3.1+vec2(uTime*.021,-uTime*.05)).b;
+    #if defined(GIANT) && defined(SKINS)
+      // his fires can be out: while he sleeps (skin 8, kindling as it climbs to 8.4) and once he has set (skin 3). What was melt is clinker then
+      float lit = sk>7.5 ? clamp((vI.w-8.)*2.5,0.,1.) : (sk>2.5&&sk<3.5 ? 0. : 1.);
+      if (hot>.02&&lit<1.) c=mix(c,vec3(.050,.040,.036)*(.35+1.3*texture2D(uTex,uv*3.1).b)*(sun*nl+irr*ao),smoothstep(.02,.30,hot)*(1.-lit));
+      hot*=lit;
+    #endif
     if (hot>.02) { float k=clamp(hot*(.72+n2*.42),0.,1.); c=mix(c,lava(k),smoothstep(.02,.30,hot)); }      // the bake draws the fire; the noise only makes it breathe
     #ifdef SKINS
       if (sk>.5&&sk<1.5) c+=vec3(.05,.20,.85)*pow(1.-nv,3.)*skinM*.6;
@@ -214,6 +239,29 @@ export function probe(o) { const baked = !!o.env; AU.uEnvLod.value = baked ? 5 :
 export function setMat(set, light, defines = {}) {
   return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uC: { value: set?.c }, uN: { value: set?.n }, uM: { value: set?.m }, uL: { value: light } }, vertexShader: SET_VERT, fragmentShader: SET_FRAG, defines });
 }
+// the sea of the last level, seen from a tower: no bottom to show, a long swell, the low sun's road of glitter, surf round the two things that stand in it
+const SEA5_FRAG = /* glsl */`
+  precision highp float;
+  uniform samplerCube uEnv; uniform sampler2D uWat; uniform vec3 uSun,uSunC; uniform float uTime,uSunK; uniform vec3 uFoot;
+  varying vec3 vW;
+  ${COMMON} ${LIGHT}
+  void main(){
+    vec3 E=cameraPosition-vW; float dist=length(E); vec3 V=E/dist; vec2 p=vW.xz;
+    vec2 a=texture2D(uWat,p*.013+uTime*vec2(.004,.002)).rg-.5, b=texture2D(uWat,p*.047+uTime*vec2(-.007,.005)).rg-.5, c0=texture2D(uWat,p*.0031+uTime*vec2(.0012,-.001)).rg-.5;
+    float near=1./(1.+dist*.004); vec2 g=a*.9+b*.7*near+c0; vec3 N=normalize(vec3(-g.x,1.,-g.y));
+    float nv=max(dot(N,V),.001), F=.02+.98*pow(1.-max(nv,.12),5.);
+    vec3 R=reflect(-V,N); R.y=abs(R.y)+.06; R=normalize(R);
+    vec3 c=textureLod(uEnv,R,2.5).rgb*F+vec3(.010,.014,.040)*(1.-F);
+    float nl=max(dot(N,uSun),0.); c+=uSunC*uSunK*min(sunSpec(N,V,uSun,.11,nl,nv),40.)*nl*F;
+    // surf: round the tower's foot (under the plate) and round the hem of the giant's skirt
+    float fn=texture2D(uWat,p*.05+uTime*vec2(.006,-.004)).a, sw=.5+.5*sin(uTime*.6+dot(p,vec2(.09,.06)));
+    float d0=length(p)-21., d1=length((p-uFoot.xz)*vec2(1.,1.45))-17.5, d=min(d0,d1)+(fn-.5)*5.;
+    float f=(1.-smoothstep(1.+2.*sw,5.+4.*sw,d))*step(-3.,d)*smoothstep(.25,.6,fn+.25*(1.-smoothstep(0.,3.,d)));
+    c=mix(c,vec3(.80,.84,.90)*(uSunC*uSunK*.10+vec3(.10,.08,.16)),f);
+    float edge=1.-smoothstep(520.,740.,dist);
+    gl_FragColor=vec4(toSRGB(tonemap(c))*edge,edge);
+  }`;
+export function sea5Mat(foot = [0, 0, 0]) { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uFoot: { value: new THREE.Vector3(...foot) } }, vertexShader: SEA_VERT, fragmentShader: SEA5_FRAG, transparent: true, depthWrite: false, premultipliedAlpha: true }); }
 export function seaMat() { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, transparent: true, depthWrite: false, premultipliedAlpha: true }); }
 // the far shore: a photograph of the modelled island (art/harbour/band.py), premultiplied, hung on a wall that follows the shoreline
 // The picture is still, but its fire is not: inside the window the bake names (fire = u0,u1,v0,v1), where a texel is fire-coloured,
@@ -230,13 +278,13 @@ export function bandMat(tex, fire) { return new THREE.ShaderMaterial({ uniforms:
       gl_FragColor=c; }`, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthWrite: false }); }
 export function skyCubeMat(tex) { return new THREE.ShaderMaterial({ uniforms: { uSky: { value: tex } }, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false }); }
 // set: textures from loadSet. skins: creatures that can be glazed, dipped or dusted.
-export function potMat(set, { skins = true, extra = {} } = {}) {
-  return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uC: { value: set.c }, uN: { value: set.n }, uM: { value: set.m }, uTint: { value: new THREE.Vector4() } }, vertexShader: POT_VERT, fragmentShader: POT_FRAG, defines: skins ? { SKINS: 1 } : {}, ...extra });
+export function potMat(set, { skins = true, giant = false, extra = {} } = {}) {
+  return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uC: { value: set.c }, uN: { value: set.n }, uM: { value: set.m }, uTint: { value: new THREE.Vector4() } }, vertexShader: POT_VERT, fragmentShader: POT_FRAG, defines: { ...(skins ? { SKINS: 1 } : {}), ...(giant ? { GIANT: 1 } : {}) }, ...extra });
 }
 
 // creatures: geometry per rig part, one texture set and one material per species
 export async function loadCreatures(names) {
-  const out = {}; await Promise.all(names.map(async (n) => { try { const [geo, set] = await Promise.all([loadMeshes(n, { plain: true }), loadSet(n)]); out[n] = { geo, mat: potMat(set), swatch: geo._meta.swatch }; } catch (e) { console.warn('no baked art for', n, '- using the old model'); } })); return out;
+  const out = {}; await Promise.all(names.map(async (n) => { try { const [geo, set] = await Promise.all([loadMeshes(n, { plain: true }), loadSet(n)]); out[n] = { geo, mat: potMat(set, { giant: n === 'colossus' }), swatch: geo._meta.swatch }; } catch (e) { console.warn('no baked art for', n, '- using the old model'); } })); return out;
 }
 
 // what the player holds: guns, boomerang and prize jar in one set, the three hand poses in another

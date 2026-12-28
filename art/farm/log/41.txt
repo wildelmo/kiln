@@ -1,0 +1,21 @@
+job 41: colossus.py --look --sleep --b --c --x
+exit 0 after 70 s
+
+00:01.156  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+[  35.0s] torso
+[  39.9s] chest
+[  40.7s] hips
+[  41.8s] head
+[  52.8s] arm
+[  57.7s] hand
+[  59.5s] stump
+tris 98424 {'torso': 28504, 'plateA': 1404, 'plateB': 512, 'plateC': 534, 'heart': 320, 'hips': 4220, 'head': 3682, 'fire': 896, 'shellA': 642, 'shellB': 1108, 'armR': 7620, 'foreR': 7420, 'handR': 21948, 'f0a': 1320, 'f0b': 2044, 'f1a': 1334, 'f1b': 1676, 'f2a': 1324, 'f2b': 1676, 'f3a': 1342, 'f3b': 1664, 'f4a': 1264, 'f4b': 1676, 'armL': 4294}
+D:\git-home\kiln-render\art\colossus.py:298: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  def flat(name, col, rough): m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; return m
+01:03.719  render           | Saved: 'D:\git-home\kiln-render\.tmp\colossus_b.png'
+rendered D:\git-home\kiln-render\.tmp/colossus_b.png 3.6 s
+01:07.031  render           | Saved: 'D:\git-home\kiln-render\.tmp\colossus_c.png'
+rendered D:\git-home\kiln-render\.tmp/colossus_c.png 3.3 s
+01:09.484  render           | Saved: 'D:\git-home\kiln-render\.tmp\colossus_x.png'
+rendered D:\git-home\kiln-render\.tmp/colossus_x.png 2.5 s

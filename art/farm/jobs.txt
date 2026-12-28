@@ -28,3 +28,18 @@
 26 ship
 27 harbour/band.py --q 1
 28 ship
+29 colossus.py --look --a --b --x
+30 colossus.py --look --a --b --x
+31 colossus.py
+32 ship
+33 colossus.py
+34 ship
+35 summit/dusksky.py --q 2
+36 ship
+37 summit/dusksky.py --q 2
+38 ship
+39 summit/dusksky.py --q 2
+40 ship
+41 colossus.py --look --sleep --b --c --x
+42 colossus.py
+43 ship
