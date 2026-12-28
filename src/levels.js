@@ -5,6 +5,7 @@
 // wave kinds: list (pots arrive on a timetable), skeet (plates), heist (cups steal your three gold pots), shell (the shell game).
 // solo 1 stops the wave doubling every second pot.
 import { STAGE } from './stage.js';
+import { MAKER } from './maker.js';
 const G1 = { glaze: 1 }, PW = { powder: 1 }, S = { size: .62 }, BL = { blade: 1 }, SB = { size: .62, blade: 1 }, BOMB = 'Shoot a bomb in the air and it flies back';
 export const LEVELS = [
   { id: 'harbour', name: 'THE HARBOUR', track: 'harbour', waves: [
@@ -37,10 +38,10 @@ export const LEVELS = [
     { name: 'DARK FIRING', tip: 'Jars move when you look away. Violet cannot be shot', solo: 1, list: [['urn', 0, -.9], ['urn', .6, .9], ['heron', 3, .1, BL], ['urn', 7, 0], ['hound', 9, 1], ['heron', 12, -.6, BL], ['urn', 14, .6], ['urn', 15, -.6], ['bull', 18, 0, G1], ['urn', 21, .3]] },
     { name: 'THE PHOENIX', tip: 'Hit the glowing throat. Stop the swoop', boss: 1, list: [['heron', 0, 0, { brain: 'phoenix', boss: 1, size: 1.9, hp: 6 }]] },
   ] },
-  { id: 'terrace', name: "THE GIANT'S TERRACE", track: 'terrace', onWave: () => { STAGE.stop = 0; STAGE.asleep = true; }, wake: () => { STAGE.asleep = false; }, waves: [
+  { id: 'terrace', name: "THE GIANT'S TERRACE", track: 'terrace', onWave: (g, i) => { STAGE.stop = 0; MAKER.wave(g, i); }, waves: [
     { name: 'DUSK', tip: 'He is only a statue. Probably. Guard the gold', heist: 1, solo: 1, list: [['cup', 0, -.7], ['hound', 1, 1], ['cup', 3, .7], ['doll', 5, 0], ['cup', 8, -.2], ['cup', 9, .9], ['swift', 11, 0], ['lob', 13, -.6], ['cup', 16, .4], ['cup', 17, -.9], ['bull', 19, 0], ['cup', 22, 0], ['cup', 23, .8]] },
     { shell: 5, name: 'SHELL GAME', tip: 'Five cups. One ember. Do not blink' },
     { name: 'LAST LIGHT', tip: 'Something on the hill just moved', solo: 1, list: [['urn', 0, -1], ['urn', .5, 1], ['bull', 2, 0, G1], ['heron', 6, .5, BL], ['lob', 9, -.5], ['doll', 12, .3], ['urn', 15, 0], ['swift', 17, .6], ['swift', 17.5, -.6], ['heron', 20, -.5, BL], ['hound', 22, 1, G1], ['lob', 24, .6]] },
-    { name: 'THE MAKER', tip: 'Shoot the fire in his chest. Watch the hand', boss: 1, list: [['marble', 0, 0, { skin: 0 }]] },
+    { name: 'THE MAKER', tip: 'Break the sherds over his heart. Watch his hand', boss: 1, list: [] },
   ] },
 ];

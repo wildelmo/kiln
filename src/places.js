@@ -159,7 +159,7 @@ function terrace({ world }) {
   g = new Geo(); cup(g, 0, -33, 0, 17.6, 32.9, 12, { drip: 11, flare: .12 }); for (let i = 0; i < 11; i++) { const a = 1.1 + i * .42; cypress(g, Math.sin(a) * 16.8, -.8, -Math.cos(a) * 16.8, 4.5 + R() * 4, i); } for (const [a, s] of [[2.2, 3.2], [3.5, 3.8], [4.4, 3]]) house(g, Math.sin(a) * 21, -4, -Math.cos(a) * 21, s, Math.atan2(-Math.sin(a), Math.cos(a)), true); home.add(mesh(g, 'far'));
   let v = 0;
   return { home, fixed, casters, unseen: [floor], tick(dt) {
-    world.statue.visible = STAGE.asleep !== false; const want = STAGE.stop ? 13 : 0, left = want - STAGE.rise; if (Math.abs(left) > .004) { const top = want ? 3 : 5; v += Math.max(-dt * 2.4, Math.min(dt * 2.4, Math.sign(left) * Math.min(top, Math.sqrt(Math.abs(left) * 4)) - v)); STAGE.rise += v * dt; if (Math.abs(want - STAGE.rise) < .03) { STAGE.rise = want; v = 0; } }
+    world.statue.visible = STAGE.asleep !== false; const want = STAGE.held ? STAGE.rise : STAGE.stop ? 13 : 0, left = want - STAGE.rise; if (Math.abs(left) > .004) { const top = want ? 3 : 5; v += Math.max(-dt * 2.4, Math.min(dt * 2.4, Math.sign(left) * Math.min(top, Math.sqrt(Math.abs(left) * 4)) - v)); STAGE.rise += v * dt; if (Math.abs(want - STAGE.rise) < .03) { STAGE.rise = want; v = 0; } }
   } };
 }
 let clothM; const clothMat = () => (clothM ||= ceramic({ FOGGED: 1, SHADOWED: 1 }, { side: THREE.DoubleSide }));
