@@ -44,6 +44,9 @@ const HOVER = pose([-4.4, 15.5, 1.45], CAGE_F, [0, -1, 0], [.2, .1, .1, .12, .2,
 const HELD = [.9, .6, .5, 1.35, .9, .1], PALM = pose([-2.6, -3.6, 1.2], [1, 0, -.02], [0, 1, 0], HELD), SCOOP = pose([-2.6, -3.6, 1.2], [1, 0, -.02], [0, 1, 0], OPEN);
 // where each digit comes down through the plate when he takes it (thumb, index, middle, ring, little): [x, depth, z]
 const STAB = [[-3.2, -.9, -3.6], [4.4, -1.2, -5.0], [5.2, -1.2, -2.2], [5.8, -1.2, 1.0], [5.9, -.3, 4.0]].map((p) => v(...p));
+// how far the skin of each digit's tip stands in front of the point the solver aims (measured on the mesh with the digit down beside you, tools: mj.mjs).
+// A stab is aimed so that this skin comes down through the spot you stood on: stand still and it is on you, step aside and it grazes you
+const NEAR = [-.2, .1, .1, .2, .31];
 
 // ---------------------------------------------------------------- shadows on the plate: his hand's own, and the mark of where a blow will land
 const SH = { n: 8, list: [], stamp: 0 }, DARK = [.02, .015, .06], MELT = [.95, .26, .02];
@@ -200,7 +203,7 @@ BRAINS.colossus = {
   },
   // the open hand comes across the whole plate at the height of your head
   sweep(e, g, h) {
-    const t = this.ct, P = g.player, T0 = 1.6, T1 = 2.7, dir = this.pass === 2 ? -1 : 1, yb = P.tall + 3.05, th = (k) => lerp(-.95, .85, k) * dir;
+    const t = this.ct, P = g.player, T0 = 1.6, T1 = 2.7, dir = this.pass === 2 ? -1 : 1, yb = P.tall + 3.18, th = (k) => lerp(-.95, .85, k) * dir;
     const at = (k, o) => { const a = th(k); o.w.set(-8 + Math.sin(a) * 34, yb, -36 + Math.cos(a) * 34); basis(o.q, A.set(Math.sin(a * .8), 0, Math.cos(a * .8)), DOWN); o.e.set(...ELBOW_LOW).normalize(); for (let i = 0; i < 6; i++) o.c[i] = FLAT[i]; return o; };
     this.leanW = .16; this.twistW = .14 * dir; this.nodW = .34;
     if (t < T0) { // draw back, hand raised so that you can read it
@@ -293,11 +296,11 @@ BRAINS.colossus = {
   stab(e, g, h) {
     const t = this.ct, T0 = 1.5, T1 = .3; this.cageBody(); copyPose(this.T, CAGE); this.snap = 6;
     if (this.at('pick', 0)) { const L = this.dg[0].alive ? this.dg[0] : null, R = [3, 2, 4, 1].map((i) => this.dg[i]).find((d) => d.alive) || null, d = this.want ? (this.want < 0 ? L : R) : Math.random() < .5 ? L || R : R || L; if (!d) { this.to(this.want ? 'hold' : 'spew'); return; } this.sd = d; this.side = d.i === 0 ? -1 : 1; this.fix(g, T0 + T1 + .2); this.arm(11, { dg: d }); g.audio.windup(h, T0, 90); }
-    const d = this.sd, s = this.side, to = STAB[d.i], x = this.cx + s * (d.r - .2), z = PLAYER_Z - .2; if (!d.alive) { this.to('hold'); return; } this.repin(e, d);
+    const d = this.sd, s = this.side, to = STAB[d.i], x = this.cx + s * (NEAR[d.i] - .03), z = PLAYER_Z - .2; if (!d.alive) { this.to('hold'); return; } this.repin(e, d);
     // bring the knuckle to where the digit can reach: over the mark, a little way back toward where it came from
     const back = A.set(to.x - x, 0, to.z - z).clampLength(0, 3.2), R = B.copy(d.root).applyQuaternion(CAGE.q).add(CAGE.w), go = t < T0 ? ss(.1, T0 * .9, t) : t < T0 + T1 + .5 ? 1 : 1 - ss(T0 + T1 + .5, T0 + T1 + 1.5, t);
     this.T.w.x += (x + back.x - R.x) * go; this.T.w.z += (z + back.z - R.z) * go; this.T.w.y = lerp(CAGE.w.y, LOW, go);
-    if (t < T0) { const k = ss(.15, T0 * .7, t); d.pin.set(lerp(to.x, x, k), lerp(to.y, 3.4, ss(0, T0 * .4, t)), lerp(to.z, z, k)); this.wind = Math.max(.001, t / T0); this.mark = { x, z, hx: d.r * 1.15, hz: d.r * 1.15, a: .85 * k, k: 2.2 }; if (this.at('warn', T0 - 1.05)) this.shout(g, 'side', s, 1.05 + T1); if (this.at('up', .1)) { this.dust(g, to.x, .3, to.z, 4, 1); g.audio.step(to, 3); } }
+    if (t < T0) { const k = ss(.15, T0 * .7, t); d.pin.set(lerp(to.x, x, k), lerp(to.y, 3.4, ss(0, T0 * .4, t)), lerp(to.z, z, k)); this.wind = Math.max(.001, t / T0); this.mark = { x: x + s * (d.r - .1), z: z + .3, hx: d.r, hz: d.r * 1.05, a: .85 * k, k: 2.2 }; if (this.at('warn', T0 - 1.05)) this.shout(g, 'side', s, 1.05 + T1); if (this.at('up', .1)) { this.dust(g, to.x, .3, to.z, 4, 1); g.audio.step(to, 3); } }
     else if (t < T0 + T1) { d.pin.set(x, lerp(3.4, -.6, ((t - T0) / T1) ** 2), z); this.wind = 1; }
     else {
       const k = t - T0 - T1; d.pin.set(x, -.6, z);
@@ -393,6 +396,7 @@ BRAINS.colossus = {
     for (const g of this.dg) this.digit(g, H, W);
     b.head.o.rotation.set(this.nod + Math.sin(t * .6) * .015 * live, this.turn + Math.sin(t * .37) * .02 * live, stag * .1, 'YXZ');
     const kf = Math.max(.001, this.kin); b.fire.o.scale.setScalar(kf); b.heart.o.scale.setScalar(kf); // his fire: out while he sleeps, kindled as he wakes, out for good when he sets
+    if (!this.frozen) this.r.skin = this.kin < 1 ? 8 + .4 * this.kin : 0; // and the melt baked into his skin with it: clinker while he sleeps (skin 8), kindling to 8.4, stone at the end (skin 3)
     b.armL.o.rotation.set(-.15 - this.stumpA * .9 + Math.sin(t * .8) * .03 * live, 0, .1 + this.stumpA * .5);
     this.shade();
   },
