@@ -1,0 +1,17 @@
+job 11: doll.py 
+exit 0 after 34 s
+
+00:01.344  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+doll tris 8794 {'body': 3648, 'top': 5144, '_swatch': 2}
+  bake EMIT x3 24spp 1.6s
+  bake EMIT x3 4spp 1.3s
+  bake EMIT x3 4spp 1.3s
+  bake EMIT x3 4spp 1.3s
+  bake NORMAL x3 4spp 1.3s
+  ktx doll_c.ktx2 620 KB
+  ktx doll_n.ktx2 772 KB
+  ktx doll_m.ktx2 668 KB
+  kmesh doll.kmesh: 2 meshes, 5691 verts, 8792 tris, 157 KB
+00:33.781  render           | Saved: 'D:\git-home\kiln-render\.tmp\doll_a.png'
+rendered D:\git-home\kiln-render\.tmp/doll_a.png 1.7 s

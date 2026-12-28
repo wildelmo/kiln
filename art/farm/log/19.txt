@@ -1,0 +1,9 @@
+job 19: harbour/env.py 
+exit 0 after 192 s
+
+00:02.063  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+town 550
+03:00.875  render           | Saved: 'D:\git-home\kiln-render\.tmp\env.exr'
+rendered D:\git-home\kiln-render\.tmp/env.exr 23.4 s
+  kenv env.kenv 1024 KB

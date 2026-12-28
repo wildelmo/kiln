@@ -1,0 +1,17 @@
+job 12: plate.py 
+exit 0 after 14 s
+
+00:01.313  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+plate tris 2478 {'body': 2476, '_swatch': 2}
+  bake EMIT x2 24spp 0.8s
+  bake EMIT x2 4spp 0.6s
+  bake EMIT x2 4spp 0.6s
+  bake EMIT x2 4spp 0.6s
+  bake NORMAL x2 4spp 0.6s
+  ktx plate_c.ktx2 225 KB
+  ktx plate_n.ktx2 195 KB
+  ktx plate_m.ktx2 147 KB
+  kmesh plate.kmesh: 1 meshes, 1533 verts, 2476 tris, 43 KB
+00:13.829  render           | Saved: 'D:\git-home\kiln-render\.tmp\plate_a.png'
+rendered D:\git-home\kiln-render\.tmp/plate_a.png 1.7 s

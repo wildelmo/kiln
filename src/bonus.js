@@ -4,6 +4,7 @@ import { Geo } from './geo.js';
 import { Panel, text, CRM, INK } from './fx.js';
 import { PLAYER_Z } from './stage.js';
 import { pistolGeo, kettleGeo, mortarGeo } from './gear.js';
+import { ART } from './art.js';
 const rnd = (a, b) => a + Math.random() * (b - a), PI = Math.PI, A = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 export const DROPS = {
@@ -109,20 +110,23 @@ function jarGeo(col) { const g = new Geo(); g.mat({ body: '#fdf6e6', glaze: col,
 // ---- everything above, drawn
 export class BonusView {
   constructor(scene, mat, bonus) {
-    this.b = bonus; this.mat = mat; const rg = rangGeo(), add = (o) => { o.frustumCulled = false; o.visible = false; scene.add(o); return o; }; this.rangs = bonus.rangs.map(() => add(new THREE.Mesh(rg, mat))); this.geos = {};
-    this.wares = [0, 1, 2].map(() => add(new THREE.Mesh(jarGeo('#f2a531'), mat)));
+    this.b = bonus; this.mat = mat; const GA = this.GA = ART.gear || null, rg = GA ? GA.g.rang : rangGeo(), add = (o) => { o.frustumCulled = false; o.visible = false; scene.add(o); return o; }; this.rangs = bonus.rangs.map(() => add(new THREE.Mesh(rg, GA ? GA.gm : mat))); this.jm = {}; this.geos = {};
+    this.wares = [0, 1, 2].map(() => add(GA ? new THREE.Mesh(GA.g.jar, this.jarMat('#f2a531')) : new THREE.Mesh(jarGeo('#f2a531'), mat)));
     const halo = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color() } }, vertexShader: 'varying vec3 n,w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*p;}', fragmentShader: 'precision highp float;varying vec3 n,w;uniform vec3 c;void main(){float f=pow(1.-abs(dot(normalize(cameraPosition-w),normalize(n))),2.2);gl_FragColor=vec4(mix(c,vec3(1.),f*.5)*(.12+f*.95),1.);}' });
     this.wareH = this.wares.map(() => { const h = add(new THREE.Mesh(new THREE.SphereGeometry(.27, 20, 14), halo.clone())); h.renderOrder = 11; h.material.uniforms.c.value.set('#f2a531'); return h; });
     this.ready = add(new THREE.Mesh(new THREE.SphereGeometry(.27, 20, 14), halo.clone())); this.ready.renderOrder = 11; this.ready.material.uniforms.c.value.set('#8fc0ff');
     this.slots = [0, 1, 2].map(() => { const m = add(new THREE.Mesh(this.geo('heart'), mat)), h = add(new THREE.Mesh(new THREE.SphereGeometry(.27, 24, 16), halo.clone())), l = new Panel(scene, 1.4, .42, 300, 32); h.renderOrder = 11; l.m.visible = false; return { m, h, l }; });
   }
+  jarMat(col) { return (this.jm[col] ||= this.GA.jar(new THREE.Color(col).convertSRGBToLinear())); }
+  // new art: the pistol, boomerang and jars come from the baked gear set; the later levels' guns keep their old models for now
+  look(k) { const G = this.GA; if (!G || k === 'kettle' || k === 'mortar') return [this.geo(k), this.mat]; return k === 'fan' ? [G.g.pistol, G.gm] : k === 'trio' || k === 'twin' || k === 'wide' ? [G.g.rang, G.gm] : [G.g.jar, this.jarMat((DROPS[k] || PERKS[k]).col)]; }
   geo(k) { return (this.geos[k] ||= k === 'kettle' ? kettleGeo() : k === 'mortar' ? mortarGeo() : k === 'fan' ? pistolGeo() : k === 'trio' || k === 'twin' || k === 'wide' ? rangGeo() : jarGeo((DROPS[k] || PERKS[k]).col)); }
   warm() { for (const k of [...Object.keys(DROPS), ...Object.keys(PERKS)]) this.geo(k); }
   update(head, handQ, show, t) {
     this.b.rangs.forEach((r, i) => { const m = this.rangs[i]; m.visible = show && (r.st !== 'held' || i < this.b.arms); if (!m.visible) return; if (r.st === 'held') { m.position.copy(this.b.hand).addScaledVector(A.set(0, 1, 0).applyQuaternion(handQ), i * .022); m.quaternion.copy(handQ).multiply(Q.setFromAxisAngle(A.set(0, 0, 1), PI / 2)); m.scale.setScalar(.5 + .35 * this.b.charge); } else { m.position.copy(r.p); m.quaternion.setFromAxisAngle(UP, r.spin); m.scale.setScalar(1.7); } });
     const full = show && this.b.charge >= 1 && this.b.rangs[0].st === 'held' && this.b.g.state === 'play'; this.ready.visible = full; if (full) { this.ready.position.copy(this.b.hand); this.ready.scale.setScalar(.31 + Math.sin(t * 6) * .03); }
     this.wares.forEach((m, i) => { const w = this.b.g.wares[i]; m.visible = show && !!w && w.st !== 'lost'; if (m.visible) { m.position.copy(w.p); m.rotation.set(0, t * .8 + i, w.st === 'held' ? .25 : 0); m.scale.setScalar(1.25); } const hl = this.wareH[i]; hl.visible = m.visible; if (hl.visible) { hl.position.copy(w.p); hl.scale.setScalar(1 + Math.sin(t * 3 + i) * .05); } });
-    this.slots.forEach((s, i) => { const j = this.b.jars[i], on = show && !!j; s.m.visible = s.h.visible = s.l.m.visible = on; if (!on) return; const blink = !j.perk && j.life - j.t < 2.5 && Math.sin(j.t * 16) < -.2; s.m.geometry = this.geo(j.k); const big = ['kettle', 'mortar', 'fan', 'trio', 'twin', 'wide'].includes(j.k) ? 1.25 : 1; s.m.scale.setScalar(big); s.m.position.copy(j.p); s.m.rotation.set(.15, t * 1.4 + i, 0); s.m.visible = !blink; s.h.position.copy(j.p); s.h.scale.setScalar(1 + Math.sin(t * 4 + i) * .04); s.h.material.uniforms.c.value.set(j.d.col);
+    this.slots.forEach((s, i) => { const j = this.b.jars[i], on = show && !!j; s.m.visible = s.h.visible = s.l.m.visible = on; if (!on) return; const blink = !j.perk && j.life - j.t < 2.5 && Math.sin(j.t * 16) < -.2; [s.m.geometry, s.m.material] = this.look(j.k); const big = ['kettle', 'mortar', 'fan', 'trio', 'twin', 'wide'].includes(j.k) ? 1.25 : 1; s.m.scale.setScalar(big); s.m.position.copy(j.p); s.m.rotation.set(.15, t * 1.4 + i, 0); s.m.visible = !blink; s.h.position.copy(j.p); s.h.scale.setScalar(1 + Math.sin(t * 4 + i) * .04); s.h.material.uniforms.c.value.set(j.d.col);
       s.l.draw(j.d.name + this.b.n(j.k), (g, w, h) => { text(g, j.d.name, w / 2, h * .32, h * .42, { max: w * .96 }); if (j.d.tip) text(g, j.d.tip, w / 2, h * .76, h * .24, { fill: '#ffd27a', lw: .32, max: w * .96 }); }); s.l.m.position.copy(j.p); s.l.m.position.y += .46; s.l.m.lookAt(head); });
   }
 }

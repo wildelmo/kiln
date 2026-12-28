@@ -25,7 +25,7 @@ export const U = {
   uLook: { value: 0 },                                   // 1 = the weathered, filmic look; 0 = the bright original
 };
 
-const COMMON = /* glsl */`
+export const COMMON = /* glsl */`
   uniform float uLook;
   // the grade: less candy, deeper shade, cool shadows under warm light
   vec3 grade(vec3 c){ float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,.72); c=mix(c,c*c*(3.-2.*c),.60); c*=mix(vec3(.86,.97,1.10),vec3(1.07,1.0,.90),smoothstep(0.,.6,l)); return c; }

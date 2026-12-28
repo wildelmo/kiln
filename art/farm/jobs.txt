@@ -1,0 +1,30 @@
+# Work for the render machine (see art/farm.py). One job a line: <id> <script under art/> [arguments], or <id> ship, or <id> stop.
+# Ids only ever go up; a line that has run is not run again.
+1 harbour/build.py --final
+2 harbour/band.py --q 1
+3 harbour/env.py
+4 harbour/sky.py --q 1
+18 harbour/band.py --q 1
+19 harbour/env.py
+20 ship
+21 harbour/build.py --final
+22 harbour/band.py --q 1
+23 ship
+5 giant.py --final
+6 bull.py --final
+7 hound.py
+8 heron.py
+9 cup.py
+10 crab.py
+11 doll.py
+12 plate.py
+13 hands.py --final
+14 gear.py --final
+24 giant.py --final
+15 ship
+16 lob.py
+17 ship
+25 harbour/band.py --q 1
+26 ship
+27 harbour/band.py --q 1
+28 ship

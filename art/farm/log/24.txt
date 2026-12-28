@@ -1,0 +1,17 @@
+job 24: giant.py --final
+exit 0 after 117 s
+
+00:01.328  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+giant tris 41208 {'body': 20354, 'neck': 2352, 'handleL': 1032, 'armL': 2536, 'foreL': 1690, 'fistL': 2016, 'legL': 564, 'footL': 1412, 'handleR': 1032, 'armR': 2532, 'foreR': 1684, 'fistR': 2016, 'legR': 564, 'footR': 1422, '_swatch': 2}
+  bake EMIT x15 24spp 13.4s
+  bake EMIT x15 4spp 12.5s
+  bake EMIT x15 4spp 12.5s
+  bake EMIT x15 4spp 12.5s
+  bake NORMAL x15 4spp 12.7s
+  ktx giant_c.ktx2 2098 KB
+  ktx giant_n.ktx2 2724 KB
+  ktx giant_m.ktx2 2252 KB
+  kmesh giant.kmesh: 14 meshes, 30124 verts, 41206 tris, 802 KB
+01:56.797  render           | Saved: 'D:\git-home\kiln-render\.tmp\giant_a.png'
+rendered D:\git-home\kiln-render\.tmp/giant_a.png 1.8 s

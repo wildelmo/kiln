@@ -269,7 +269,7 @@ export const SPECIES = S;
 
 // ---------------------------------------------------------------- fracture
 // Splits a part's skin into thick curved shards: outer glaze, scorched inner face, raw broken edge.
-export function fracture(geo, k, th, seed) {
+export function fracture(geo, k, th, seed, swatch) {
   const R = rng(seed), P = geo.attributes.position, N = geo.attributes.normal, I = geo.index, uv = geo.attributes.uv, A = geo.attributes.aA, B = geo.attributes.aB, C = geo.attributes.aC, nt = I.count / 3;
   const cen = [], sd = [], v = (i) => [P.getX(i), P.getY(i), P.getZ(i)];
   for (let t = 0; t < nt; t++) { const a = v(I.getX(t * 3)), b = v(I.getX(t * 3 + 1)), c = v(I.getX(t * 3 + 2)); cen.push([0, 1, 2].map((q) => (a[q] + b[q] + c[q]) / 3)); }
@@ -282,32 +282,52 @@ export function fracture(geo, k, th, seed) {
     const tris = []; for (let t = 0; t < nt; t++) if (own[t] === s) tris.push(t); if (tris.length < 2) continue;
     const c = new THREE.Vector3(); for (const t of tris) c.add(new THREE.Vector3(...cen[t])); c.divideScalar(tris.length);
     const g = new Geo(), map = new Map(), edges = new Map();
-    const put = (i, inner) => { const id = i * 2 + inner; let q = map.get(id); if (q === undefined) { const n = [N.getX(i), N.getY(i), N.getZ(i)], p = v(i).map((x, j) => x - n[j] * th * inner); q = g.p.length / 3; map.set(id, q); g.p.push(...p); g.n.push(...(inner ? n.map((x) => -x) : n)); g.u.push(uv.getX(i), uv.getY(i)); const wasHot = C.getZ(i);
+    // baked art has no vertex paint: broken faces point at a swatch of scorched clay in the atlas, offset by 2 so the shader knows
+    const put = (i, inner) => { const id = i * 2 + inner; let q = map.get(id); if (q === undefined) { const n = [N.getX(i), N.getY(i), N.getZ(i)], p = v(i).map((x, j) => x - n[j] * th * inner); q = g.p.length / 3; map.set(id, q); g.p.push(...p); g.n.push(...(inner ? n.map((x) => -x) : n));
+      if (swatch) { if (inner) g.u.push(swatch[0] + 2, swatch[1]); else g.u.push(uv.getX(i), uv.getY(i)); return q; }
+      g.u.push(uv.getX(i), uv.getY(i)); const wasHot = C.getZ(i);
       if (inner) { g.a.push(.42, .20, .12, .5); g.b.push(.2, .1, .1, .75); g.c.push(-9, 0, .33, 1); } else { g.a.push(A.getX(i), A.getY(i), A.getZ(i), A.getW(i)); g.b.push(B.getX(i), B.getY(i), B.getZ(i), B.getW(i)); g.c.push(C.getX(i), C.getY(i), wasHot, 1); } } return q; };
     for (const t of tris) { const [a, b, d] = [0, 1, 2].map((q) => I.getX(t * 3 + q)); g.i.push(put(a, 0), put(b, 0), put(d, 0), put(a, 1), put(d, 1), put(b, 1)); for (const [x, y] of [[a, b], [b, d], [d, a]]) { const kx = key(x), ky = key(y); if (kx === ky) continue; const e = ky + '|' + kx; if (edges.has(e)) edges.delete(e); else edges.set(kx + '|' + ky, [x, y]); } }
-    for (const [x, y] of edges.values()) { const px = new THREE.Vector3(...v(x)), py = new THREE.Vector3(...v(y)), nx = new THREE.Vector3(N.getX(x), N.getY(x), N.getZ(x)), ny = new THREE.Vector3(N.getX(y), N.getY(y), N.getZ(y)); const e = py.clone().sub(px).cross(nx).normalize(), q0 = g.p.length / 3; for (const [p, n, inn] of [[px, nx, 0], [py, ny, 0], [py, ny, 1], [px, nx, 1]]) { const w = p.clone().addScaledVector(n, -th * inn); g.p.push(w.x, w.y, w.z); g.n.push(e.x, e.y, e.z); g.u.push(w.x * 3, w.y * 3); g.a.push(.80, .66, .50, .5); g.b.push(.5, .3, .2, .85); g.c.push(-9, 0, .10 + inn * .35, 1); } g.i.push(q0, q0 + 2, q0 + 1, q0, q0 + 3, q0 + 2); }
-    out.push({ geo: g.build(c), c });
+    for (const [x, y] of edges.values()) { const px = new THREE.Vector3(...v(x)), py = new THREE.Vector3(...v(y)), nx = new THREE.Vector3(N.getX(x), N.getY(x), N.getZ(x)), ny = new THREE.Vector3(N.getX(y), N.getY(y), N.getZ(y)); const e = py.clone().sub(px).cross(nx).normalize(), q0 = g.p.length / 3; for (const [p, n, inn] of [[px, nx, 0], [py, ny, 0], [py, ny, 1], [px, nx, 1]]) { const w = p.clone().addScaledVector(n, -th * inn); g.p.push(w.x, w.y, w.z); g.n.push(e.x, e.y, e.z);
+      if (swatch) { g.u.push(swatch[0] + 2, swatch[1]); continue; }
+      g.u.push(w.x * 3, w.y * 3); g.a.push(.80, .66, .50, .5); g.b.push(.5, .3, .2, .85); g.c.push(-9, 0, .10 + inn * .35, 1); } g.i.push(q0, q0 + 2, q0 + 1, q0, q0 + 3, q0 + 2); }
+    out.push({ geo: swatch ? bare(g, c) : g.build(c), c });
   }
   return out;
 }
+function bare(g, c) { // position, normal, uv only: the layout baked models use
+  const o = new THREE.BufferGeometry(); for (let i = 0; i < g.p.length; i += 3) { g.p[i] -= c.x; g.p[i + 1] -= c.y; g.p[i + 2] -= c.z; }
+  o.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2)); o.setIndex(new THREE.BufferAttribute(new Uint32Array(g.i), 1)); o.computeBoundingBox(); o.computeBoundingSphere(); return o;
+}
 
 // ---------------------------------------------------------------- one batched mesh holds every creature part and every shard
+const K = 1 << 20; // handles carry the sub-mesh in their high bits
 export class PotShop {
-  constructor(material, max = 900) {
-    let nv = 0, ni = 0; const all = [], mats = {};
-    for (const s of Object.values(S)) s.parts.forEach((p, pi) => {
-      const r = p.geo.boundingSphere.radius, k = Math.max(3, Math.min(s.boss ? 18 : 17, Math.round(r * (s.boss ? 13 : 14)))); p.shards = fracture(p.geo, k, Math.min(.06, .02 + r * .035), pi * 31 + s.name.length); all.push(p, ...p.shards);
-      const bb = p.geo.boundingBox; p.c = bb.getCenter(new THREE.Vector3()); p.h = bb.getSize(new THREE.Vector3()).multiplyScalar(.5);
-    });
-    for (const q of all) { nv += q.geo.attributes.position.count; ni += q.geo.index.count; }
-    const m = this.mesh = new THREE.BatchedMesh(max, nv, ni, material); m.frustumCulled = false; m.perObjectFrustumCulled = false; m.sortObjects = false; this.stats = { nv, tris: ni / 3 };
-    for (const q of all) { q.id = m.addGeometry(q.geo); delete q.geo; } this.crumb = S.crab.parts[0].shards[0];
-    this.c = new THREE.Vector4(0, 0, 0, 0); m.setColorAt(m.addInstance(0), this.c); m.deleteInstance(0);
+  // material draws every species still made in code; art: { species: { geo: { part: geometry }, mat, swatch } } gives a species baked models, each set in a batch of its own
+  constructor(material, max = 900, art = {}) {
+    this.subs = []; this.c = new THREE.Vector4(); this.stats = { nv: 0, tris: 0 }; const sph = new THREE.Sphere(); this._s = sph;
+    const make = (list, mat, cap, swatch) => {
+      let nv = 0, ni = 0; const all = [], si = this.subs.length;
+      for (const s of list) s.parts.forEach((p, pi) => {
+        const r = p.geo.boundingSphere.radius, k = Math.max(3, Math.min(s.boss ? 18 : 17, Math.round(r * (s.boss ? 13 : 14)))); p.shards = fracture(p.geo, k, Math.min(.06, .02 + r * .035), pi * 31 + s.name.length, swatch); all.push(p, ...p.shards);
+        const bb = p.geo.boundingBox; p.c = bb.getCenter(new THREE.Vector3()); p.h = bb.getSize(new THREE.Vector3()).multiplyScalar(.5);
+      });
+      for (const q of all) { nv += q.geo.attributes.position.count; ni += q.geo.index.count; }
+      const m = new THREE.BatchedMesh(cap, nv, ni, mat); m.frustumCulled = false; m.perObjectFrustumCulled = false; m.sortObjects = false; this.stats.nv += nv; this.stats.tris += ni / 3;
+      for (const q of all) { q.id = si * K + m.addGeometry(q.geo); delete q.geo; }
+      m.setColorAt(m.addInstance(0), this.c); m.deleteInstance(0); this.subs.push(m);
+    };
+    make(Object.values(S).filter((s) => !art[s.name]), material, max);
+    for (const [name, a] of Object.entries(art)) { const s = S[name]; for (const p of s.parts) { if (!a.geo[p.name]) throw new Error('no model for ' + name + '.' + p.name); if (!p.geo.boundingBox) p.geo.computeBoundingBox(); p.h0 = p.geo.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.4); p.geo = a.geo[p.name]; } make([s], a.mat, a.max || 600, a.swatch || [.5, .5]); for (const p of s.parts) p.h.max(p.h0); s.art = 1; } // a new part is never a smaller target than four fifths of the old one
+    this.mesh = this.subs[0]; this.meshes = this.subs; this.crumb = S.crab.parts[0].shards[0];
   }
-  add(id) { const i = this.mesh.addInstance(id); this.mesh.setColorAt(i, this.c.set(0, 0, 0, 0)); return i; }
-  drop(i) { this.mesh.deleteInstance(i); }
-  mat(i, m) { this.mesh.setMatrixAt(i, m); }
-  tint(i, dmg, flash, heat, skin = 0) { this.mesh.setColorAt(i, this.c.set(dmg, flash, heat, skin)); } // skin: see SKINS in shader.js
+  add(id) { const m = this.subs[id >> 20], i = m.addInstance(id & (K - 1)); m.setColorAt(i, this.c.set(0, 0, 0, 0)); return (id >> 20) * K + i; }
+  drop(h) { this.subs[h >> 20].deleteInstance(h & (K - 1)); }
+  mat(h, m) { this.subs[h >> 20].setMatrixAt(h & (K - 1), m); }
+  tint(h, dmg, flash, heat, skin = 0) { this.subs[h >> 20].setColorAt(h & (K - 1), this.c.set(dmg, flash, heat, skin)); } // skin: see SKINS in shader.js
+  radius(id) { return this.subs[id >> 20].getBoundingSphereAt(id & (K - 1), this._s).radius; }
+  show(v) { for (const m of this.subs) m.visible = v; }
+  count() { let n = 0; for (const m of this.subs) n += m.instanceCount || 0; return n; }
 }
 
 export class Rig { // scene-graph for one creature; parts only draw through the shop

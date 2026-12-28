@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { initLook } from './look.js';
 import { ceramic, U } from './shader.js';
 import { PotShop } from './pots.js';
+import { ART, initArt, loadCreatures, loadGear } from './art.js';
+import { loadHarbour } from './harbour.js';
 import { FX, Panel, Popups, text, lavaBallMat, INK, CRM, GOLD, RED, DARK, SLATE, RULE } from './fx.js';
 import { AudioKit } from './audio.js';
 import { Game } from './game.js';
@@ -18,8 +20,9 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('dev') });
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 1.75)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(+(q.get('res') || 1.0)); document.body.prepend(renderer.domElement);
   try { await Promise.all([document.fonts.load('700 40px Cinzel'), document.fonts.load('600 40px "Barlow Condensed"')]); } catch { /* fallback face */ }
+  if (ART.on) { initArt(renderer); await loadHarbour(); }
   say('Throwing the harbour', 30); await next(); const L = initLook(renderer);
-  say('Firing the creatures', 65); await next(); const shop = new PotShop(ceramic({ SHADOWED: 1, POTS: 1 })); shop.mesh.renderOrder = 1; L.scene.add(shop.mesh); L.dyn.push(shop.mesh); L.casters.push(shop.mesh);
+  say('Firing the creatures', 65); await next(); const art = ART.on ? await loadCreatures(ART.creatures) : {}; const shop = new PotShop(ceramic({ SHADOWED: 1, POTS: 1 }), 900, art); for (const m of shop.meshes) { m.renderOrder = 1; L.scene.add(m); L.dyn.push(m); L.casters.push(m); }
   say('Loading the guns', 88); await next();
 
   const scene = L.scene, audio = new AudioKit(); await audio.ready; const fx = new FX(scene, audio), pops = new Popups(scene);
@@ -27,8 +30,8 @@ async function boot() {
 
   // ---- hands and guns
   const gm = ceramic({ SHADOWED: 1 }), mesh = (g) => { const m = new THREE.Mesh(g, gm); m.frustumCulled = false; return m; };
-  const guns = [0, 1, 2, 3].map(() => new THREE.Group()); guns[2].add(mesh(kettleGeo())); guns[3].add(mesh(mortarGeo())); guns[2].orbs = []; guns[3].orbs = []; guns[0].add(mesh(pistolGeo())); guns[1].add(mesh(busterGeo())); guns[0].orbs = [new Orb(guns[0], -.015, .058, .034)]; guns[1].orbs = [-.156, -.088, -.02].map((z) => new Orb(guns[1], z, .058, .025)); const gunRoot = new THREE.Group(); gunRoot.add(...guns); scene.add(gunRoot);
-  const H = {}; for (const [n, s] of [['left', -1], ['right', 1]]) { const g = new THREE.Group(); for (const p of ['open', 'grip', 'fist']) { const m = mesh(handGeo(s, p)); m.name = p; g.add(m); } scene.add(g); H[n] = g; }
+  const guns = [0, 1, 2, 3].map(() => new THREE.Group()); guns[2].add(mesh(kettleGeo())); guns[3].add(mesh(mortarGeo())); guns[2].orbs = []; guns[3].orbs = []; const GA = ART.on ? await loadGear() : null, amesh = (g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o; }; guns[0].add(GA ? amesh(GA.g.pistol, GA.gm) : mesh(pistolGeo())); guns[1].add(GA ? amesh(GA.g.buster, GA.gm) : mesh(busterGeo())); guns[0].orbs = [new Orb(guns[0], -.015, .058, .034)]; guns[1].orbs = [-.156, -.088, -.02].map((z) => new Orb(guns[1], z, .058, .025)); const gunRoot = new THREE.Group(); gunRoot.add(...guns); scene.add(gunRoot);
+  const H = {}; for (const [n, s] of [['left', -1], ['right', 1]]) { const g = new THREE.Group(); for (const p of ['open', 'grip', 'fist']) { const m = GA ? amesh(GA.h[p], GA.hm) : mesh(handGeo(s, p)); if (GA) m.scale.x = s; m.name = p; g.add(m); } scene.add(g); H[n] = g; }
   const pose = (h, p) => h.children.forEach((c) => { if (['open', 'grip', 'fist'].includes(c.name)) c.visible = c.name === p; });
   const boltM = new THREE.InstancedMesh(new THREE.CapsuleGeometry(1, 14, 3, 8).rotateX(Math.PI / 2), lavaBallMat(), 80); boltM.frustumCulled = false; scene.add(boltM);
   const gobM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), lavaBallMat(), 24); gobM.frustumCulled = false; scene.add(gobM);
@@ -145,8 +148,8 @@ async function boot() {
   ];
   const box = (it, w, h) => { const [cx, ry, sp] = it.r, bw = (w - 150) / 2, bh = (h - 300) / 7; return [60 + cx * (bw + 30), 170 + ry * (bh + 15), sp === 2 ? bw * 2 + 30 : bw, bh]; };
   function floor(d) { pref.floor = Math.max(-.6, Math.min(.6, Math.round((pref.floor - d) * 100) / 100)); keep(); rig.position.y = lift + pref.floor; rig.updateMatrixWorld(true); replace = 3; }
-  function pause() { if (paused || !(renderer.xr.isPresenting || flat)) return; paused = true; replace = 1; down = false; hold.want = false; audio.music(false); shop.mesh.visible = false; if (document.pointerLockElement) document.exitPointerLock(); }
-  function resume() { if (!paused) return; paused = false; down = false; menu.m.visible = false; shop.mesh.visible = true; cool = .25; audio.music(true); if (G.state === 'play') G.slow(.7); }
+  function pause() { if (paused || !(renderer.xr.isPresenting || flat)) return; paused = true; replace = 1; down = false; hold.want = false; audio.music(false); shop.show(false); if (document.pointerLockElement) document.exitPointerLock(); }
+  function resume() { if (!paused) return; paused = false; down = false; menu.m.visible = false; shop.show(true); cool = .25; audio.music(true); if (G.state === 'play') G.slow(.7); }
   function exit() { const s = renderer.xr.getSession(); if (s) s.end().catch(() => {}); else leave(); }
   function leave() { paused = true; resume(); flat = false; G.toTitle(); audio.stop(); document.body.classList.remove('play'); if (document.pointerLockElement) document.exitPointerLock(); yaw = pit = 0; banT = 0; ban.m.visible = false; }
   const ray = new THREE.Raycaster();

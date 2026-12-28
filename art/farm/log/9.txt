@@ -1,0 +1,17 @@
+job 9: cup.py 
+exit 0 after 43 s
+
+00:01.063  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+cup tris 4982 {'body': 4500, 'legL': 240, 'legR': 240, '_swatch': 2}
+  bake EMIT x4 24spp 2.0s
+  bake EMIT x4 4spp 1.7s
+  bake EMIT x4 4spp 1.7s
+  bake EMIT x4 4spp 1.7s
+  bake NORMAL x4 4spp 1.7s
+  ktx cup_c.ktx2 458 KB
+  ktx cup_n.ktx2 860 KB
+  ktx cup_m.ktx2 678 KB
+  kmesh cup.kmesh: 3 meshes, 3972 verts, 4980 tris, 103 KB
+00:42.985  render           | Saved: 'D:\git-home\kiln-render\.tmp\cup_a.png'
+rendered D:\git-home\kiln-render\.tmp/cup_a.png 1.7 s

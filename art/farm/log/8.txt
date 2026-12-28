@@ -1,0 +1,17 @@
+job 8: heron.py 
+exit 0 after 46 s
+
+00:01.063  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+heron tris 11494 {'body': 3694, 'wingL': 512, 'wingR': 512, 'neck': 1424, 'head': 1214, 'jaw': 288, 'legL': 696, 'shinL': 1228, 'legR': 696, 'shinR': 1228, '_swatch': 2}
+  bake EMIT x11 24spp 5.3s
+  bake EMIT x11 4spp 4.6s
+  bake EMIT x11 4spp 4.5s
+  bake EMIT x11 4spp 4.5s
+  bake NORMAL x11 4spp 4.6s
+  ktx heron_c.ktx2 665 KB
+  ktx heron_n.ktx2 811 KB
+  ktx heron_m.ktx2 633 KB
+  kmesh heron.kmesh: 10 meshes, 8848 verts, 11492 tris, 233 KB
+00:45.703  render           | Saved: 'D:\git-home\kiln-render\.tmp\heron_a.png'
+rendered D:\git-home\kiln-render\.tmp/heron_a.png 1.6 s

@@ -1,0 +1,17 @@
+job 16: lob.py 
+exit 0 after 45 s
+
+00:01.078  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+lob tris 11404 {'body': 9710, 'leg0': 564, 'leg1': 564, 'leg2': 564, '_swatch': 2}
+  bake EMIT x5 24spp 2.6s
+  bake EMIT x5 4spp 2.1s
+  bake EMIT x5 4spp 2.1s
+  bake EMIT x5 4spp 2.1s
+  bake NORMAL x5 4spp 2.1s
+  ktx lob_c.ktx2 552 KB
+  ktx lob_n.ktx2 841 KB
+  ktx lob_m.ktx2 682 KB
+  kmesh lob.kmesh: 4 meshes, 8358 verts, 11402 tris, 222 KB
+00:45.000  render           | Saved: 'D:\git-home\kiln-render\.tmp\lob_a.png'
+rendered D:\git-home\kiln-render\.tmp/lob_a.png 1.8 s

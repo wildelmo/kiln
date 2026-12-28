@@ -5,6 +5,8 @@ import { Geo, ss, lerp } from './geo.js';
 import { ceramic } from './shader.js';
 import { rng } from './textures.js';
 import { rope, plate, cup, rock, cypress, house } from './world.js';
+import { ART } from './art.js';
+import { HARBOUR } from './harbour.js';
 import { STAGE } from './stage.js';
 
 const TAU = Math.PI * 2, CREAM = '#e9e0cc', COBALT = '#0f2fa6', DAY = [-.68, .62, .24];
@@ -173,3 +175,4 @@ export const PLACES = [
   // sunset to match the last concept painting. dusk: .55 with sunC [4.4, 2.15, .95], hi [.42, .40, .78] brings back the paler evening
   { sun: [-.70, .17, -.52], sunC: [5.2, 2.0, .62], lo: [.50, .24, .20], hi: [.26, .25, .62], fog: [.50, .20, .24, 1], dusk: 1, isle: [-80, -35, 80], build: terrace, stage: { sea: null, ground: 16, asleep: true, hound: (s) => [s * 14.6, 1, -5], bull: () => [0, -.4, -14] } },
 ];
+if (ART.on) PLACES[0] = HARBOUR;   // the harbour rebuilt from baked art

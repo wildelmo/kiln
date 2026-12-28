@@ -1,0 +1,13 @@
+job 18: harbour/band.py --q 1
+exit 0 after 188 s
+
+00:01.110  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+town 550
+02:39.594  render           | Saved: 'D:\git-home\kiln-render\.tmp\band.exr'
+rendered D:\git-home\kiln-render\.tmp/band.exr 42.7 s
+  ktx band0.ktx2 2065 KB
+  ktx band1.ktx2 1360 KB
+  kmesh band.kmesh: 2 meshes, 5654 verts, 10240 tris, 165 KB
+shore wall from 53.830860782584466 to 97.22948492236425 m
+land covers 0.40553492307662964

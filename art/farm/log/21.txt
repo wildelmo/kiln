@@ -1,0 +1,58 @@
+job 21: harbour/build.py --final
+exit 0 after 935 s
+
+00:01.328  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+floor tris 2048 {'floor': 2048}
+  bake EMIT x1 24spp 5.6s
+  bake EMIT x1 2spp 4.3s
+  bake EMIT x1 2spp 4.1s
+  bake EMIT x1 2spp 4.2s
+  bake NORMAL x1 2spp 5.1s
+  ktx floor_c.ktx2 11207 KB
+  ktx floor_n.ktx2 2628 KB
+  ktx floor_m.ktx2 1987 KB
+dock tris 56636 {'rim': 9076, 'post0': 5298, 'coil0': 1520, 'post1': 5440, 'coil1': 1520, 'post2': 5250, 'coil2': 1520, 'post3': 5428, 'coil3': 1520, 'step0': 3644, 'step1': 3058, 'step2': 2880, 'step3': 3062, 'step4': 2932, 'haw0': 748, 'haw1': 748, 'haw2': 748, 'haw3': 748, 'haw4': 748, 'haw5': 748}
+  bake EMIT x20 24spp 74.3s
+  bake EMIT x20 2spp 74.4s
+  bake EMIT x20 2spp 73.8s
+  bake EMIT x20 2spp 73.7s
+  bake NORMAL x20 2spp 75.4s
+  ktx dock_c.ktx2 7760 KB
+  ktx dock_n.ktx2 2740 KB
+  ktx dock_m.ktx2 1755 KB
+reef tris 22832 {'teapot': 9216, 'arch': 2888, 'sherd0': 504, 'sherd1': 504, 'sherd2': 504, 'sherd3': 504, 'sherd4': 504, 'sherd5': 504, 'sherd6': 504, 'crock0': 596, 'crock1': 642, 'crock2': 752, 'crock3': 646, 'crock4': 596, 'crock5': 752, 'crock6': 596, 'crock7': 654, 'crock8': 752, 'crock9': 618, 'crock10': 596}
+  bake EMIT x20 24spp 24.5s
+  bake EMIT x20 2spp 24.0s
+  bake EMIT x20 2spp 23.4s
+  bake EMIT x20 2spp 23.3s
+  bake NORMAL x20 2spp 23.8s
+  ktx reef_c.ktx2 2424 KB
+  ktx reef_n.ktx2 2959 KB
+  ktx reef_m.ktx2 2211 KB
+  light sky 2.0s
+  light bnc 1.3s
+  light lit 1.7s
+  light open 1.8s
+  ktx floor_l.ktx2 374 KB
+  kmesh floor.kmesh: 1 meshes, 1152 verts, 2048 tris, 33 KB
+  light sky 21.9s
+  light bnc 18.3s
+  light lit 18.0s
+  light open 17.9s
+  ktx dock_l.ktx2 643 KB
+  kmesh dock.kmesh: 1 meshes, 43911 verts, 56636 tris, 1146 KB
+  light sky 1.0s
+  light bnc 0.8s
+  light lit 0.8s
+  light open 0.8s
+  ktx bed_l.ktx2 39 KB
+  kmesh bed.kmesh: 1 meshes, 1249 verts, 2400 tris, 37 KB
+  light sky 21.9s
+  light bnc 18.5s
+  light lit 18.0s
+  light open 18.0s
+  ktx reef_l.ktx2 685 KB
+  kmesh reef.kmesh: 1 meshes, 17214 verts, 22832 tris, 453 KB
+15:34.593  render           | Saved: 'D:\git-home\kiln-render\.tmp\near_eye.png'
+rendered D:\git-home\kiln-render\.tmp/near_eye.png 3.1 s

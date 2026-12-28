@@ -1,0 +1,17 @@
+job 14: gear.py --final
+exit 0 after 70 s
+
+00:01.531  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+gear tris {'pistol': 7796, 'buster': 12100, 'rang': 1790, 'jar': 3736}
+  bake EMIT x4 24spp 3.9s
+  bake EMIT x4 4spp 3.4s
+  bake EMIT x4 4spp 3.4s
+  bake EMIT x4 4spp 3.4s
+  bake NORMAL x4 4spp 3.5s
+  ktx gear_c.ktx2 2046 KB
+  ktx gear_n.ktx2 2405 KB
+  ktx gear_m.ktx2 1954 KB
+  kmesh gear.kmesh: 4 meshes, 20432 verts, 25422 tris, 528 KB
+01:10.031  render           | Saved: 'D:\git-home\kiln-render\.tmp\gear_a.png'
+rendered D:\git-home\kiln-render\.tmp/gear_a.png 1.8 s
