@@ -43,3 +43,8 @@
 41 colossus.py --look --sleep --b --c --x
 42 colossus.py
 43 ship
+44 summit/build.py --final
+45 ship
+46 summit/dusksky.py --q 1
+47 ship
+48 stop

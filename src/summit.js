@@ -13,9 +13,9 @@ let A = null;
 export async function loadSummit() {
   // the tower top (art/summit/build.py) has to be there, or the old terrace stays: a plate hanging in the sky is no level. ?summit shows the place without it, for work in progress
   const force = new URLSearchParams(location.search).has('summit'), opt = (p) => p.catch((e) => { if (force) return null; throw e; });
-  const [sky, env, fl, tm, ts, tl, rm, rs, rl] = await Promise.all([loadCube('sky5'), loadEnv('env5'), opt(loadTex('floor5_l')),
-    opt(loadMeshes('top')), opt(loadSet('top')), opt(loadTex('top_l')), opt(loadMeshes('rim5')), opt(loadSet('rim5')), opt(loadTex('rim5_l'))]);
-  A = { sky, env, fl, tm, ts, tl, rm, rs, rl };
+  const three = (n) => Promise.all([loadMeshes(n), loadSet(n), loadTex(n + '_l')]).then(([mesh, set, light]) => ({ mesh: mesh[n], set, light }));
+  const [sky, env, top, wall, rim, fl] = await Promise.all([loadCube('sky5'), loadEnv('env5'), opt(three('top')), opt(three('wall5')), opt(three('rim5')), opt(loadTex('floor5_l'))]);
+  A = { sky, env, top, wall, rim, fl };
 }
 
 // the giant as scenery: every rig part a mesh, hung in the rig's own tree
@@ -29,8 +29,9 @@ function statue() {
 function summit() {
   const home = new THREE.Group(), fixed = new THREE.Group(), fm = ART.mesh.floor, fs = ART.sets.floor, fl = A.fl || ART.floorL;
   const add = (to, g, m, order) => { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = order; to.add(o); return o; };
-  add(fixed, fm.floor, setMat(fs, fl, { DETAIL: 1 }), 2); if (A.rm) add(fixed, A.rm.rim5, setMat(A.rs, A.rl), 3);
-  if (A.tm) add(home, A.tm.top, setMat(A.ts, A.tl, { DETAIL: 1 }), 3);
+  const dry = (m) => { m.uniforms.uSea = { value: -999 }; return m; };          // the harbour's waterline is not this level's: the sea is seventy metres down and nothing here stands in it
+  add(fixed, fm.floor, dry(setMat(fs, fl, { DETAIL: 1 })), 2); if (A.rim) add(fixed, A.rim.mesh, dry(setMat(A.rim.set, A.rim.light)), 3);     // the plate and its lip go up with the player
+  if (A.top) add(home, A.top.mesh, dry(setMat(A.top.set, A.top.light, { DETAIL: 1 })), 3); if (A.wall) add(home, A.wall.mesh, dry(setMat(A.wall.set, A.wall.light)), 3);
   const sky = add(home, new THREE.BoxGeometry(2, 2, 2), skyCubeMat(A.sky), 4); sky.frustumCulled = false;
   const wg = new THREE.PlaneGeometry(1500, 1500, 1, 1); wg.rotateX(-Math.PI / 2); const sea = add(home, wg, sea5Mat(MAKER), 5); sea.position.y = SEA5; sea.updateMatrix();
   const st = statue(); home.add(st); let v = 0;
