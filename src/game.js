@@ -39,7 +39,7 @@ class Debris {
       if (!d.rest) {
         d.v.y -= 9.8 * dt;
         d.p.addScaledVector(d.v, dt); const w = d.w.length(); if (w > .01) d.q.premultiply(Q.setFromAxisAngle(B.copy(d.w).divideScalar(w), w * dt));
-        const inD = d.p.x * d.p.x + d.p.z * d.p.z < STAGE.ground * STAGE.ground, h = d.r * .35;
+        const inD = STAGE.on ? STAGE.on(d.p.x, d.p.z) : d.p.x * d.p.x + d.p.z * d.p.z < STAGE.ground * STAGE.ground, h = d.r * .35;
         if (inD && d.p.y < h && d.v.y < 0) { d.p.y = h; if (d.v.y < -1.6) g.audio.tick(d.p, d.r); if (d.v.y < -3.5 && d.r > .3 && d.n === 0) g.fx.puff(d.p, 2, d.r); d.n++; d.v.y *= -.34; d.v.x *= .66; d.v.z *= .66; d.w.multiplyScalar(.55); if (Math.abs(d.v.y) < .5 && d.v.lengthSq() < .5) d.rest = true; }
         if (!inD && d.p.y < (STAGE.sea ?? -9)) { if (d.r > .10 && STAGE.sea !== null) g.fx.splash(d.p.x, d.p.z, clamp(d.r * 2, .3, 1.6)); this.kill(d); return false; }
       }
@@ -256,7 +256,7 @@ export class Game {
     this.fast = 1; let twist = ''; if (i === this.twistAt) { const k = this.twist, soft = (x) => ['crab', 'hound', 'doll', 'swift'].includes(x[0]) && !x[3]?.dip && !x[3]?.glaze; twist = ['Twist: every small pot explodes', 'Twist: big ones, and they take more breaking', 'Twist: double time'][k]; if (k === 0) this.q.forEach((x) => { if (soft(x)) x[3] = { ...x[3], powder: 1 }; }); else if (k === 1) this.q.forEach((x) => { if (soft(x) && x[0] !== 'doll') x[3] = { ...x[3], size: (x[3]?.size || 1) * 1.3, hp: 1.6 }; }); else this.fast = 1.25; }
     if (w.gun) { this.gunsUnlocked = 2; this.ui.onGun?.(); } this.ui.banner(i === 0 && STAGE.i > 0 ? this.level.name : w.name, twist || w.tip, w.boss ? 4 : 3.2); this.audio.sting('wave'); this.audio.inten = w.boss ? 3 : w.skeet ? 1 : Math.min(2.6, 1.2 + hard * .35); this.level.onWave?.(this, i);
   }
-  alive() { return this.cs.filter((c) => !c.dead).length + this.hearts.length; }
+  alive() { return this.cs.filter((c) => !c.dead && !c.still).length + this.hearts.length; } // still: scenery that is a creature, like the Maker before he wakes
   plop(x, z, s) { if (STAGE.sea !== null) this.fx.splash(x, z, s); }
   dye(v, k) { A.set(v[0], .3, v[1]); const c = { blue: [.03, .12, .75], green: [.02, .5, .28], red: [.62, .02, .02] }[k]; for (let i = 0; i < 12; i++) this.fx.smoke.add({ x: A.x + rnd(-1, 1), y: .3, z: A.z + rnd(-1, 1), vx: rnd(-1.6, 1.6), vy: rnd(2, 5.5), vz: rnd(-1.6, 1.6), g: 9, s0: .16, s1: .4, life: rnd(.6, 1.1), k: 1, r: c[0], gr: c[1], b: c[2], a: .95 }); this.audio.splash(A, 3); }
   deflected(pt) { this.fx.star(pt, .35, .08); if (this.time - (this.defT || -9) > 5) { this.defT = this.time; this.ui.pop(pt, 'BOOMERANG!', '#8fc0ff', 1.3); } }
@@ -280,7 +280,7 @@ export class Game {
   // bend the shot a little toward the nearest part near the crosshair. Plates get a wider bend, aimed where they will be
   assist(o, d, sp = 150, cone = .036, k = .6) {
     let best = 1, tgt = null, pull = k; const near = (p, lim, w) => { const l = p.sub(o).length(), a = p.angleTo(d) / lim; if (a < best) { best = a; tgt = p.clone().divideScalar(l); pull = w; } };
-    for (const c of this.cs) if (!c.dead) { if (c.kind === 'plate') { A.copy(c.p); near(A.addScaledVector(c.v, A.distanceTo(o) / sp), .085, 1); continue; } for (const q of c.r.parts) { if (!q.alive || q.d.hp > 90) continue; near(A.copy(q.d.c).applyMatrix4(q.o.matrixWorld), cone + (q.heat > .1 ? .015 : 0), k); } }
+    for (const c of this.cs) if (!c.dead && !c.still) { if (c.kind === 'plate') { A.copy(c.p); near(A.addScaledVector(c.v, A.distanceTo(o) / sp), .085, 1); continue; } for (const q of c.r.parts) { if (!q.alive || q.d.hp > 90) continue; near(A.copy(q.d.c).applyMatrix4(q.o.matrixWorld), cone + (q.heat > .1 ? .015 : 0), k); } }
     for (const b of [...this.gobs, ...this.hearts, ...this.bonus.jars]) near(A.copy(b.p), cone + .02, k); return tgt ? d.clone().lerp(tgt, pull).normalize() : d.clone();
   }
   // guns: 0 pistol, 1 blunderbuss, 2 kettle, 3 jar cannon
@@ -307,6 +307,7 @@ export class Game {
     this.time += dt0; this.ropes.length = 0; for (const x of this.soon) if ((x.t -= dt0) <= 0) x.f(); this.soon = this.soon.filter((x) => x.t > 0); if (this.slowT > 0) { this.slowT -= dt0; this.scale = lerp(this.scale, .22, .35); } else this.scale = lerp(this.scale, 1, Math.min(1, dt0 * 5)); const dt = dt0 * this.scale;
     if (this.state === 'play') {
       this.wt += dt; this.runT += dt0; if (this.fever > 0) { this.fever -= dt0; this.chainT = 3.6; if (this.fever <= 0) { this.combo = 1; this.chain = 0; this.chainT = 0; } } else if (this.chainT > 0 && (this.chainT -= dt0) <= 0) { this.combo = 1; this.chain = 0; } if (this.combo < 3) this.fevered = false;
+      if (this.level.direct) { this.level.direct(this, dt, dt0); return this.tail(dt, dt0); }   // a level may run its own show instead of waves (the ride)
       if (!this.gold && !this.w.boss && !this.w.shell && !this.w.skeet && this.wt > 5 && this.alive() && Math.random() < dt0 * .05) { this.gold = true; this.spawn('cup', { brain: 'goldie', size: 1.35, skin: 0 }); }
       this.pace = this.diff * (1.2 + this.heat * .3) * (this.fast || 1); while (this.q.length && (this.q[0][1] <= this.wt || (this.wt > 1 && this.alive() === 0 && (this.quiet = (this.quiet || 0) + dt) > .9)) && this.alive() < 8 + this.heat * 3) { this.quiet = 0; const s = this.q.shift(); this.spawn(s[0], { a: s[2], ...s[3] }); if (s[1] > this.wt) { const sh = s[1] - this.wt; for (const x of this.q) x[1] -= sh; } }
       this.level.onTick?.(this, dt); SHELL.tick(this, dt); const W = this.level.waves;
@@ -331,13 +332,13 @@ export class Game {
       if (hi >= 0) { const q = this.hearts.splice(hi, 1)[0]; this.fx.burst(q.p, 16, 3.4); this.fx.puff(q.p, 3, .6, 1); this.audio.hit(q.p, 6); if (!b.shot.hit) { b.shot.hit = true; this.hits++; } this.score(60, q.p); return false; }
       if (gi >= 0) { this.swat(this.gobs[gi]); if (!b.shot.hit) { b.shot.hit = true; this.hits++; this.bonus.gain(b.gun === 0 ? .075 : .06); } return false; }
       if (hit) { const pt = B.copy(b.p).addScaledVector(b.d, hit.t).clone(); if (!b.shot.hit) { b.shot.hit = true; if (this.state === 'play') this.hits++; this.bonus.gain(b.gun === 0 ? .075 : .06); this.ui.hitmark?.(); } this.fx.impact(pt, b.d, b.pw || 1, b.src || 'bolt'); hit.c.damage(hit.q, b.dmg, pt, b.d, b.src, b.pw); if (b.boom) this.blast(pt, 3, true); return false; }
-      b.p.addScaledVector(b.d, len); b.t += dt; if (b.p.y < .02 && b.p.x ** 2 + b.p.z ** 2 < STAGE.ground ** 2) { this.fx.flash(b.p, .3); this.fx.addSplat(b.p.x, b.p.z, .12); this.fx.burst(b.p.setY(.03), 3, 1.4, .012); if (b.boom) this.blast(b.p.clone(), 3, true); return false; } if (b.p.y < -.6) { this.fx.splash(b.p.x, b.p.z, .4); return false; } return b.t < (b.life || 1.6);
+      b.p.addScaledVector(b.d, len); b.t += dt; if (b.p.y < .02 && (STAGE.on ? STAGE.on(b.p.x, b.p.z) : b.p.x ** 2 + b.p.z ** 2 < STAGE.ground ** 2)) { this.fx.flash(b.p, .3); this.fx.addSplat(b.p.x, b.p.z, .12); this.fx.burst(b.p.setY(.03), 3, 1.4, .012); if (b.boom) this.blast(b.p.clone(), 3, true); return false; } if (b.p.y < (STAGE.deep ?? -.6)) { this.fx.splash(b.p.x, b.p.z, .4); return false; } return b.t < (b.life || 1.6);
     });
     // gobs of glaze
     this.gobs = this.gobs.filter((q) => { q.v.y -= 5.2 * ed; q.p.addScaledVector(q.v, ed); q.t += ed; if (Math.random() < dt * 40) this.fx.glow.add({ x: q.p.x, y: q.p.y, z: q.p.z, s0: q.r * 2.6, s1: .02, life: .3, r: q.violet ? .62 : 1, gr: q.violet ? .3 : .35, b: q.violet ? 1 : .05, a: .5 }); if (q.bomb && Math.random() < dt * 30) this.fx.puff(q.p, 1, .25, 1, .2); if (q.t > q.dur * .97) { if (q.bomb) { const at = q.p.clone(); if (q.back) { const c = q.by; if (c && !c.dead) { c.glaze = 0; c.wear(); c.damage(c.core(), 40, at, q.v.clone().normalize(), 'blast'); } this.blast(at, 2.6, true); this.ui.pop(at.clone().setY(at.y + .6), 'RETURNED!', '#ffc04a', 1.5); this.bonus.gain(.34); } else this.blast(at.setY(.2), 1.9); return false; } if (q.p.distanceTo(this.player.head) < (q.violet ? .42 : .6)) this.hurt(1, q.p); else if (q.violet) this.dodged(); this.fx.burst(q.p, 16, 3); return false; } return true; });
     this.hearts = this.hearts.filter((q) => { q.t += dt; const k = q.t / q.life; q.r = .15 + .09 * k + Math.sin(q.t * (6 + k * 16)) * .02; q.p.y += Math.sin(q.t * 3) * dt * .1; if (Math.random() < dt * 25) this.fx.glow.add({ x: q.p.x + rnd(-.5, .5), y: q.p.y - .4, z: q.p.z + rnd(-.5, .5), vy: 1.2, s0: .10, s1: .02, life: .4, r: 1, gr: .4, b: .05, a: .8 }); if (k < 1) return true; this.fx.flash(q.p, 1.8, 1, .5, .1, .4); this.fx.ring(q.p, 1.8); this.audio.growl(q.p, 1); this.spawn(q.kind, { at: q.p, reborn: 1 }); this.ui.pop(q.p, 'REFIRED!', '#ff7a3a', 1.1); return false; });
     for (const r of this.rings) { r.r += ed * 3.5; const h = this.player.head, d = Math.hypot(h.x - r.p.x, h.z - r.p.z) || 1; r.f.set(r.p.x + (h.x - r.p.x) / d * r.r, .3, r.p.z + (h.z - r.p.z) / d * r.r); if (!r.hit && d < r.r) { r.hit = true; this.hurt(1, r.p); } } this.rings = this.rings.filter((r) => r.r < 13 && !r.hit && !r.broke);
-    const P = this.player, h = P.head; if (!this.blades.length) { P.tall += (h.y - P.tall) * Math.min(1, dt0 * (h.y > P.tall ? 4 : .15)); P.cx += (h.x - P.cx) * Math.min(1, dt0 * .6); }
+    const P = this.player, h = P.head; if (!this.blades.length && !(this.pin > this.time)) { P.tall += (h.y - P.tall) * Math.min(1, dt0 * (h.y > P.tall ? 4 : .15)); P.cx += (h.x - P.cx) * Math.min(1, dt0 * .6); }
     this.blades = this.blades.filter((b) => { const z = b.z; b.z += b.v * ed; b.t += ed; if (z < h.z && b.z >= h.z) { if (b.k === 'duck' ? h.y > b.y - .08 : (h.x - b.x) * b.s > -.10) { this.hurt(1, h); this.fx.flash(h, 2, .6, .3, 1, .3); } else if (this.state === 'play') this.dodged(); } return b.z < h.z + 2.5; });
     for (const w of this.wares) { if (w.st === 'held') { if (!w.by || w.by.dead) w.st = 'home'; else w.p.copy(w.by.p).setY(w.by.p.y + .78); } else if (w.st === 'home') w.p.lerp(w.home, Math.min(1, dt * 5)); }
     this.debris.update(dt);
