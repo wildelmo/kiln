@@ -61,8 +61,11 @@ function shadows(scene) {
 function blob(i, x, z, hx, hz, yaw, a, k = 2.4, col = DARK) { const m = SH.list[i]; if (!m) return; m.visible = a > .01; m.position.set(x, .02 + i * .003, z); m.rotation.y = yaw; m.scale.set(hx, 1, hz); const U = m.material.uniforms; U.uA.value = a; U.uK.value = k; U.uC.value.setRGB(col[0], col[1], col[2]); SH.stamp = performance.now(); }
 
 // ---------------------------------------------------------------- the brain
+const MINE = ['hit', 'knock', 'die', 'rage', 'core']; // the creature methods this brain replaces on purpose
 BRAINS.colossus = {
   boot(g) {
+    // this brain is laid over the creature, so a state named like one of the creature's own methods would replace it. Say so at once
+    const own = Object.getPrototypeOf(this); for (const k in BRAINS.colossus) if (typeof own[k] === 'function' && !MINE.includes(k)) console.error('maker.js: "' + k + '" is now also a method of every creature. Rename it here');
     const P = this.B; this.need = 0; this.windDur = Infinity; this.hit0 = Object.getPrototypeOf(this).hit; this.hp0 = SPECIES.colossus.hp; this.s = this.r.s = { ...this.s, boss: 0 }; // not a boss until he wakes
     this.L1 = P.foreR.o.position.length(); this.L2 = P.handR.o.position.length(); this.p.copy(HOME); this.yaw = 0; MAKER.ground ??= STAGE.ground; MAKER.c = this;
     this.dg = [0, 1, 2, 3, 4].map((i) => { const a = P[`f${i}a`], b = P[`f${i}b`], ta = v(...a.d.tip), tb = v(...b.d.tip); return { i, a, b, la: ta.length(), lb: tb.length(), ua: ta.clone().normalize(), ub: tb.clone().normalize(), root: a.o.position.clone(), r: Math.max(b.d.h.x, b.d.h.z), alive: true, pin: null, pw: 0, tip: v(), mid: v(), heat: 0, hp: 1, max: 1, stage: 0, hole: 0 }; });
@@ -83,7 +86,7 @@ BRAINS.colossus = {
   glow(q) {
     const n = q.d.name; if (this.stone !== undefined) return this.seam(q); if (n === 'fire') return Math.min(1, this.fireK); if (n === 'heart') return this.act === 1 ? .55 + .25 * Math.sin(this.t * 3) : .2;
     if (n[0] === 'f' && n.length === 3) { const d = this.dg[+n[1]]; return d.alive ? Math.max(d.heat, this.hot && this.hot.arm ? this.wind * .8 : 0) : n[2] === 'a' ? .2 + .06 * Math.sin(this.t * 5 + d.i) : 0; }
-    if (n === 'handR') return Math.max(this.hot && this.hot.arm ? this.wind : 0, this.seamK || 0); if (n === 'foreR') return this.hot && this.hot.arm ? this.wind * .5 : 0; if (n === 'head') return this.hot && this.hot.fire ? this.wind * .6 : 0; return 0;
+    if (n === 'handR') return Math.max(this.hot && this.hot.arm ? this.wind : 0, this.seamK || 0, this.us > 0 ? 1 - this.us / .8 : 0); if (n === 'foreR') return this.hot && this.hot.arm ? this.wind * .5 : 0; if (n === 'head') return this.hot && this.hot.fire ? this.wind * .6 : 0; return 0;
   },
   // A shot that lands on his chest or his head is passed on to what is really there: a sherd, the heart behind it, the fire in the crack
   hit(o, d, len, pad) {
@@ -98,13 +101,16 @@ BRAINS.colossus = {
     if (p.distanceTo(B.set(...CRACK)) < (b.shellA.alive ? 3.6 : 6) && b.fire.alive) r.q = b.fire; return r;
   },
   // every shot comes here first. What it does depends on what it hit and where the fight is. 0 = it rings off him
-  guard(q, k, pt) {
+  guard(q, k, pt) { const r = this.ward(q, k, pt), g = this.g; if (r > 0 && pt && pt.distanceTo(g.player.head) > 12) g.audio.hit(ear(g, pt, 5), 2); return r; }, // a hit 30 m away must still be heard
+  // a shot shoves a pot and jolts the part it struck. He is too big to be shoved, and only a sherd or his heart may jolt
+  knock(q, dir, pw) { Object.getPrototypeOf(this).knock.call(this, q, dir, pw); const J = this.jolt, n = q.d.name; J.k = 0; if (!n.startsWith('plate') && n !== 'heart') J.a = Math.min(J.a, .15); },
+  ward(q, k, pt) {
     const n = q.d.name; if (this.still || this.stone !== undefined || this.st === 'wake' || this.st === 'gloat') return 0;
     if (n[0] === 'f' && n.length === 3) return this.hitDigit(this.dg[+n[1]], q, k, pt);
-    if (n === 'handR' || n === 'foreR') { if (!(this.hot && (this.hot.arm || this.hot.all))) return 0; this.parry(this.hot.all ? k * .5 : k, pt); return this.soft(q, k); }
+    if (n === 'handR' || n === 'foreR') { if (!(this.hot && (this.hot.arm || this.hot.all))) return 0; this.parry(this.hot.all ? k * .7 : k, pt); return this.soft(q, k); }
     if (n.startsWith('plate')) return this.act === 1 ? k : 0;
     if (n === 'heart') { const open = this.plates.filter((p) => !p.alive).length; if (this.act !== 1 || !open) return 0; this.bleed(k * (.4 + .2 * open) * (this.open > 0 ? 1.6 : 1), pt); return this.soft(q, k); }
-    if (n === 'fire') { if (this.hot && this.hot.fire) this.parry(k, pt); this.bleed(k * (this.act === 4 ? (this.st === 'lunge' ? .8 : .45) : .3) * (this.open > 0 ? 2 : 1), pt); return this.soft(q, k); }
+    if (n === 'fire') { if (this.hot && this.hot.fire) this.parry(k, pt); this.bleed(k * (this.act === 4 ? (this.st === 'lunge' ? .85 : .45) : .3) * (this.open > 0 ? 2 : 1), pt); return this.soft(q, k); }
     return 0;
   },
   // his hull does not keep score: it cracks and rings by how much of his fire is left
@@ -112,18 +118,18 @@ BRAINS.colossus = {
   // his own fire is what you are really hurting. It cannot go out before the last act
   bleed(k, pt) {
     const g = this.g, floor = this.act === 4 ? 0 : this.act === 3 ? .30 : .68; this.ember = Math.max(this.ember0 * floor, this.ember - k); if (pt && Math.random() < .5) g.fx.burst(pt, 2, 3, .05);
-    if (this.act === 4 && this.ember <= 0 && this.stone === undefined) this.finish();
+    if (this.act === 4 && this.ember <= 0 && this.stone === undefined && g.state === 'play') this.finish(); // a ball still in the air after you fell must not finish him
   },
   // hits on whatever glows while he winds up: enough of them and he pulls the blow
   parry(k, pt) { if (!this.hot) return; this.par += k; if (this.par >= this.hot.need * (this.hot.all ? 1 : this.tough)) this.cracked(pt); },
   cracked(pt) {
     const g = this.g, h = this.hot; this.tough = Math.min(1.6, this.tough * (g.diff < .9 ? 1 : g.diff > 1.1 ? 1.14 : 1.08)); this.hot = null; this.par = 0; this.wind = 0; this.mark = null; g.warn = null; g.pin = 0; this.open = 3.5; this.bleed(this.ember0 * .012);
     g.parries++; g.audio.parry(ear(g, pt, 4)); g.fx.star(pt, 2.6, .2); g.fx.ring(pt, 3); g.score(150, null); g.bonus.gain(.5); g.ui.pop(pt, 'CRACKED!', '#ffc04a', 1.2); g.slow(.16); g.shake(.6); g.audio.growl(ear(g, this.maw(A)), 2.4);
-    if (h.on) h.on(); else this.to('reel');
+    if (h.on) h.on(); else this.to('flinch');
   },
   shed(q, dir) { // a sherd over the heart comes away
     if (!q.d.name.startsWith('plate')) return; const g = this.g, at = A.copy(q.d.c).applyMatrix4(q.o.matrixWorld).clone(), near = ear(g, at, 9); g.break(this, q, dir, 1.6); this.r.remove(q); g.audio.shatter(near, 3); g.audio.boom(near); g.fx.flash(at, 14, 1, .55, .15, .35); g.fx.burst(at, 30, 14, .3, 6); g.score(800, at, true); g.shake(.8); g.slow(.3);
-    this.bleed(this.ember0 * .02); cue('sherd', at); const left = this.plates.filter((p) => p.alive).length; g.ui.banner(left ? 'ARMOUR BROKEN' : 'HIS HEART IS BARE', left === 2 ? 'The fire behind it is what hurts him' : '', 2); if (this.hot) { this.hot = null; this.mark = null; g.warn = null; g.pin = 0; this.wind = 0; } if (this.st !== 'grab') this.to('reel');
+    this.bleed(this.ember0 * .02); cue('sherd', at); const left = this.plates.filter((p) => p.alive).length; g.ui.banner(left ? 'ARMOUR BROKEN' : 'HIS HEART IS BARE', left === 2 ? 'The fire behind it is what hurts him' : '', 2); if (this.hot) { this.hot = null; this.mark = null; g.warn = null; g.pin = 0; this.wind = 0; } if (this.st !== 'grab') this.to('flinch');
   },
   hitDigit(d, q, k, pt) {
     const g = this.g; if (this.act < 3) { if (!(this.hot && this.hot.arm)) return 0; this.parry(k, pt); q.hp = q.max + .001; return .001; } if (!d.alive || this.act !== 3 || this.st === 'flip') return 0;
@@ -145,7 +151,7 @@ BRAINS.colossus = {
   // hold the player's centre line and height still for an attack, so that moving early is what dodges it
   fix(g, sec) { g.pin = g.time + sec; this.cx = g.player.cx; },
   shout(g, k, s, sec) { const P = g.player; g.warn = { k, s, t: g.time + sec }; g.ui.pop(new V3(P.cx, P.tall + .12, P.head.z - 2.4), k === 'duck' ? 'DUCK!' : s > 0 ? 'GO LEFT!' : 'GO RIGHT!', '#ffb35a', 1.6); },
-  arm(need, o = {}) { this.hot = { need: need * this.g.bossK / 2.2, arm: !o.dg && !o.all && !o.fire, ...o }; this.par = 0; this.wind = .001; },
+  arm(need, o = {}) { this.hot = { need: o.flat ? need : need * this.g.bossK / 2.2, arm: !o.dg && !o.all && !o.fire, ...o }; this.par = 0; this.wind = .001; },
   calm() { this.hot = null; this.wind = 0; this.mark = null; this.g.warn = null; },
   dust(g, x, y, z, n, s) { for (let i = 0; i < n; i++) g.fx.puff(A.set(x + rnd(-s, s), y, z + rnd(-s, s)), 1, rnd(.8, 1.6) * Math.min(3, s)); },
   // did the blow land on you? duck: your head has to be down. side: you have to be off the line, on the far side from s
@@ -155,9 +161,9 @@ BRAINS.colossus = {
 
   // ---------------------------------------------------------------- every frame
   colossus(dt, g, h) {
-    const raw = dt / this.pace, tempo = (g.diff < .9 ? .88 : g.diff > 1.1 ? 1.12 : 1) * (1 - .05 * Math.min(3, g.mercy || 0)), e = raw * (this.cine ? 1 : tempo); this.cine = false; this.ct += e;
+    const raw = dt / this.pace, tempo = (g.diff < .9 ? .88 : g.diff > 1.1 ? 1.12 : 1) * (1 - .05 * Math.min(3, g.mercy || 0)) * (g.diff < .9 ? 1 : 1 + .04 * Math.max(0, this.act - 1)), e = raw * (this.cine ? 1 : tempo); this.cine = false; this.ct += e; this.tempo = tempo;
     if (g.state === 'lost' && !this.still && this.stone === undefined && this.st !== 'gloat') { this.calm(); this.to('gloat'); }
-    if (this.open > 0) this.open -= raw; this[this.st](e, g, h); if (this.rt) this.retire(e, g); this.p.set(HOME.x + this.dx, HOME.y - STAGE.rise, HOME.z + this.dz);
+    if (this.open > 0) this.open -= raw; this[this.st](e, g, h); if (this.rt) this.retire(e, g); this.under(e, g); this.p.set(HOME.x + this.dx, HOME.y - STAGE.rise, HOME.z + this.dz);
     const k = (r) => Math.min(1, e * r); this.lean += (this.leanW - this.lean) * k(2.2); this.twist += (this.twistW - this.twist) * k(2.2); this.nod += (this.nodW - this.nod) * k(3); this.turn += (this.turnW - this.turn) * k(3); this.dz += (this.dzW - this.dz) * k(.9); this.dx += (this.dxW - this.dx) * k(.9); this.stumpA += (this.stumpW - this.stumpA) * k(3);
     mixPose(this.H, this.H, this.T, k(this.snap)); for (const d of this.dg) { d.pw += ((d.pin ? 1 : 0) - d.pw) * k(9); d.heat += ((this.hot && (this.hot.dg === d || this.hot.all) ? this.wind : 0) - d.heat) * k(10); }
   },
@@ -187,7 +193,7 @@ BRAINS.colossus = {
     const gap = (g.diff > 1.1 ? 1.5 : g.diff < .9 ? 2.6 : 2.0) - .5 * this.plates.filter((p) => !p.alive).length / 3; if (t < gap) return;
     const a = this.next(['sweep', 'spew', 'chop', 'sweep', 'call', 'chop', 'spew', 'chop']); this.side = Math.random() < .5 ? 1 : -1; this.pass = 0; const gone = this.plates.filter((p) => !p.alive).length, hard = g.diff > 1.1 ? 1 : 0; this.back = a === 'sweep' && gone + hard > 0 && (gone + hard > 1 || Math.random() < .6); this.twice = a === 'chop' && g.diff >= .9 && gone + hard > 1; this.to(a);
   },
-  reel(e) { // a cracked blow: he snatches the hand back, and for a moment his fire is open
+  flinch(e) { // a cracked blow: he snatches the hand back, and for a moment his fire is open
     if (this.act === 3) { this.cageBody(); copyPose(this.T, CAGE); this.T.w.y += 1.5; this.repin(e); this.nodW = -.1; } else if (this.act === 4) { this.palmBody(); this.nodW = -.2; } else { this.snap = 6; copyPose(this.T, READY); this.T.w.set(-33, 16, -24); this.leanW = -.04; this.nodW = -.12; }
     this.fireK = 2; if (this.ct > 1.7) this.to(this.act === 3 ? 'hold' : this.act === 4 ? 'stare' : 'idle');
   },
@@ -250,7 +256,7 @@ BRAINS.colossus = {
     // thumb first, then each finger: straight down through the plate around you
     this.dg.forEach((d, i) => { const at = 3.3 + i * .3; if (!d.alive || t < at - .25) return; if (!d.pin) d.pin = STAB[i].clone().setY(8); d.pin.y = lerp(8, STAB[i].y, clamp((t - at) / .16, 0, 1) ** 2);
       if (this.at('stab' + i, at + .16)) { const p = STAB[i].clone().setY(.1); d.hole = 1; g.audio.boom(p); g.audio.shatter(p, 3); g.shake(1.3); this.dust(g, p.x, .3, p.z, 7, 1.4); g.fx.burst(p, 22, 7, .09, 6); STAGE.plate = 4; cue('stab', p, i); } });
-    if (this.at('has', 5.0)) { g.ui.banner('HE HAS YOU', 'Break his fingers', 3.2); g.audio.growl(ear(g, this.maw(A)), 2.6); STAGE.ground = 8.2; g.heal(1); g.ckpt = 'hand'; cue('lift', h); }
+    if (this.at('has', 5.0)) { g.ui.banner('HE HAS YOU', 'Break his fingers', 3.2); g.audio.growl(ear(g, this.maw(A)), 2.6); STAGE.ground = 8.2; g.ckpt = 'hand'; cue('lift', h); }
     if (t > 5.2) { const k = ss(5.2, 11.2, t); STAGE.rise = lerp(this.rise0, LIFT, k); this.cageBody(k); if (Math.random() < e * 2) g.shake(.25); if (this.at('winch', 5.3)) g.audio.winch(); if (this.at('winch2', 8.3)) g.audio.winch(); }
     if (t > 11.5) { this.act = 3; this.k = 0; this.to('hold'); }
   },
@@ -260,6 +266,17 @@ BRAINS.colossus = {
   cageBody(k = 1) { this.leanW = lerp(.3, .40, k); this.twistW = lerp(.2, 0, k); this.dzW = -5 * k; this.dxW = k; this.nodW = lerp(.4, .14, k) + .03 * Math.sin(this.t * .8); this.turnW = 0; this.fireK = (this.open > 0 ? 1.8 : 1) + .15 * Math.sin(this.t * 2.3); },
   // every digit that is not busy goes back to its hole in the plate
   repin(e, skip, close = 0) { for (const d of this.dg) { if (!d.alive) { d.pin = null; continue; } if (d === skip || (this.rt && this.rt.d === d)) continue; const to = A.copy(STAB[d.i]); to.x = lerp(to.x, .6, close); to.z = lerp(to.z, 1.6, close); if (!d.pin) d.pin = to.clone().setY(4); d.pin.x = lerp(d.pin.x, to.x, Math.min(1, e * 5)); d.pin.z = lerp(d.pin.z, to.z, Math.min(1, e * 5)); d.pin.y += (to.y - d.pin.y) * Math.min(1, e * 7); } },
+  // While you read his big blows, something small is always on its way too: a jug from the stump, a drop from the mend in his palm, a spit.
+  // It starts once you have hurt him in each act (a sherd gone, a finger gone), never on easy, and never during a squeeze or the last lunge
+  under(e, g) {
+    const a = this.act, on = g.diff >= .9 && g.state === 'play' && (a === 1 ? this.plates.some((p) => !p.alive) : a === 3 ? this.dg.some((d) => !d.alive) : a === 4);
+    if (!on || /wake|grab|flip|split|hurt|flinch|squeeze|lunge|call|drip|spew/.test(this.st) || this.stone !== undefined) { this.us = 0; return; }
+    if (this.us > 0) { if ((this.us -= e) <= 0) { const from = this.seamAt(v()); g.gob(from, 1.25, 1.5, rnd(-.6, .6)); g.audio.spit(from); g.fx.burst(from, 8, 3, .12, 0); } return; } // the drop that the glowing mend promised
+    if ((this.ut = (this.ut ?? 4) - e) > 0) return; this.ut = (a === 1 ? 7 : a === 3 ? 5.5 : 4.5) * (g.diff > 1.1 ? .75 : 1) * rnd(.85, 1.15);
+    if (a === 3) { this.us = .8; return; }
+    if ((a === 1 || (this.un = !this.un)) && g.alive() < 5) { const s = g.spawn('swift', { a: .6 }), q = this.B.armL; s.p.copy(A.set(0, q.d.c.y - q.d.h.y, 0).applyMatrix4(q.o.matrixWorld)); s.v.set(-6, 5, 12); g.fx.burst(s.p, 14, 8, .2); g.audio.spit(ear(g, s.p)); return; }
+    const from = this.maw(v()); for (const side of [-1.6, 1.6]) g.gob(from, 1.4, 1.5, side); g.audio.spit(ear(g, from)); g.fx.burst(from, 6, 8, .25, 4);
+  },
   // a digit that has struck pulls out and goes back to its hole while the hand is already doing something else
   retire(e, g) { const r = this.rt, d = r.d, to = STAB[d.i]; if (!d.alive || !d.pin || this.act !== 3 || this.st === 'flip') { this.rt = null; return; } r.u = Math.min(1, r.u + e / .95); const u = ss(0, 1, r.u); d.pin.set(lerp(r.x, to.x, u), lerp(-.6, to.y, u) + 4 * Math.sin(u * PI), lerp(r.z, to.z, u)); if (r.u >= 1) { this.rt = null; g.audio.step(to, 3); g.shake(.5); this.dust(g, to.x, .3, to.z, 4, 1); } },
   hold(e, g) {
@@ -290,8 +307,9 @@ BRAINS.colossus = {
   },
   // the whole hand closes. Any digit will do: hurt them enough and he lets go
   squeeze(e, g, h) {
-    const t = this.ct, T0 = (g.diff > 1.1 ? 3.4 : g.diff < .9 ? 4.6 : 4.0) - .25 * this.dg.filter((d) => !d.alive).length; this.cageBody(); copyPose(this.T, CAGE); this.snap = 3; this.nodW = .3;
-    if (this.at('arm', .05)) { this.arm(30, { all: 1, on: () => { this.sq = 0; this.to('reel'); } }); g.audio.windup(h, T0, 55); g.audio.growl(ear(g, this.maw(A)), 2.8); g.ui.banner('HE IS CRUSHING YOU', 'Shoot any finger', 2.4); g.warn = { k: 'shoot', s: 0, t: g.time + T0 }; cue('squeeze', h); }
+    const t = this.ct, T0 = (g.diff > 1.1 ? 3.7 : g.diff < .9 ? 4.6 : 4.0) * this.tempo; // a race against the gun is timed in real seconds, whatever his tempo this.cageBody(); copyPose(this.T, CAGE); this.snap = 3; this.nodW = .3;
+    if (this.at('arm', .05)) { this.arm(g.diff > 1.1 ? 28 : g.diff < .9 ? 20 : 26, { all: 1, flat: 1, // not scaled by his health: there is only so much one gun can do in four seconds
+       on: () => { this.sq = 0; this.to('flinch'); } }); g.audio.windup(h, T0, 55); g.audio.growl(ear(g, this.maw(A)), 2.8); g.ui.banner('HE IS CRUSHING YOU', 'Shoot any finger', 2.4); g.warn = { k: 'shoot', s: 0, t: g.time + T0 }; cue('squeeze', h); }
     const k = Math.min(1, t / T0); this.sq = k; this.T.w.y = lerp(CAGE.w.y, LOW, ss(0, 1, k)); this.repin(e, null, .3 * k); this.wind = Math.max(.001, k); if (Math.random() < e * (4 + k * 14)) { g.shake(.12 + k * .3); if (Math.random() < .5) this.dust(g, rnd(-5, 5), 4.5 - 2.5 * k, rnd(-3, 5), 1, 1.5); }
     if (t >= T0) { this.calm(); this.sq = 0; g.shake(1.6); g.audio.boom(h); g.hurt(1, h); g.fx.flash(h, 3, 1, .4, .2, .3); this.to('hold'); }
   },
@@ -314,7 +332,7 @@ BRAINS.colossus = {
     const drop = t < 1.05 ? 0 : t < 1.95 ? .5 * 9 * (t - 1.05) ** 2 : 3.65 + 1.1 * Math.sin(Math.min(1, (t - 1.95) / .5) * PI * .5); STAGE.rise = this.rise0 - drop + (drop > 3.6 ? 5.5 * ss(2.8, 6.2, t) : 0);
     if (this.at('fall', 1.05)) cue('fall', h); if (this.at('thud', 1.95)) { g.audio.boom(h); g.audio.shatter(h, 3); g.shake(1.8); this.dust(g, 0, .2, 2, 14, 5); cue('catch', h); }
     if (t > 2.5) { this.palmBody(ss(2.5, 6.2, t)); this.snap = 6; } if (this.at('up', 2.9)) g.audio.winch();
-    if (t > 6.4) { this.act = 4; this.k = 0; g.ckpt = 'palm'; g.heal(1); this.to('split'); }
+    if (t > 6.4) { this.act = 4; this.k = 0; g.ckpt = 'palm'; this.to('split'); }
   },
 
   // ---------------------------------------------------------------- act 4: on his palm, face to face
@@ -326,7 +344,7 @@ BRAINS.colossus = {
   },
   stare(e, g) {
     const t = this.ct; this.palmBody(); this.nodW = .16 + .04 * Math.sin(this.t * .9); this.stumpW = 0; this.fireK = 1.5 + .25 * Math.sin(this.t * 3);
-    if (this.left() < .12 && !this.lunged) { this.lunged = 1; this.to('lunge'); return; }
+    if (this.left() < .15 && !this.lunged) { this.lunged = 1; this.to('lunge'); return; }
     if (t < (g.diff > 1.1 ? 1.0 : g.diff < .9 ? 2.0 : 1.4)) return; this.side = Math.random() < .5 ? 1 : -1; this.to(this.next(['pour', 'spew', 'pour', 'call', 'spew', 'pour']));
   },
   // he tips his head and a river of melt comes down on one half of the plate
@@ -340,9 +358,9 @@ BRAINS.colossus = {
   },
   // the last thing he tries: his whole head comes at you
   lunge(e, g, h) {
-    const t = this.ct, T0 = g.diff > 1.1 ? 4.4 : 5.2; this.palmBody(); this.dzW = 2 + 6 * ss(0, T0, t) ** 2; this.nodW = .16 - .1 * ss(0, T0, t); this.fireK = 2 + t * .3;
+    const t = this.ct, T0 = (g.diff > 1.1 ? 4.4 : 5.2) * this.tempo; this.palmBody(); this.dzW = 2 + 6 * ss(0, T0, t) ** 2; this.nodW = .16 - .1 * ss(0, T0, t); this.fireK = 2 + t * .3;
     if (this.at('arm', .05)) { this.arm(1e6, { fire: 1 }); g.audio.windup(h, T0, 50); g.audio.growl(ear(g, this.maw(A)), 3); g.ui.banner('HE COMES FOR YOU', 'Everything you have, into the fire', 3.4); g.warn = { k: 'shoot', s: 0, t: g.time + T0 }; } this.wind = Math.max(.001, Math.min(1, t / T0)); if (Math.random() < e * 8) g.shake(.2 + .4 * t / T0);
-    if (t > T0) { this.calm(); g.hurt(2, h); g.shake(1.6); g.audio.boom(h); this.to('reel'); }
+    if (t > T0) { this.calm(); g.hurt(2, h); g.shake(1.6); g.audio.boom(h); this.to('flinch'); }
   },
 
   // ---------------------------------------------------------------- the end: the fire goes out and he sets, still holding you up
