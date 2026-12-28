@@ -1,6 +1,6 @@
 """The cup thief: a handled tea bowl on two sherd legs, its rim bitten into teeth. A black iron-glazed bowl of the kind that gets mended
 with gold: the glaze breaks to rust on the rim and every edge, and the old breaks shine. Dark on the white plate, so a thief is easy to spot."""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from creature import *
 
 reset(48); C = Creature('cup', 1024); U = C.B.util

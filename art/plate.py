@@ -1,5 +1,5 @@
 """The flying plate: a blue-and-white dinner plate, thrown like a clay pigeon."""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from creature import *
 import paint as brush
 

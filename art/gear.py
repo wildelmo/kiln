@@ -1,7 +1,7 @@
 """What the player holds: the pistol, the blunderbuss, the boomerang, and the prize jar.
 Porcelain barrels painted in cobalt, gilt-bronze mounts, a walnut grip bound in cord, a lantern cage for the molten glass that is the ammunition.
 Barrels point along game -Z (Blender +Y); sizes and the glass seats match the old guns so nothing in the game moves."""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import mats, paint as brush
 from bake import Baker

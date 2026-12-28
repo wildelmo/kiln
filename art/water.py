@@ -1,6 +1,6 @@
 """A tile of harbour water for the shaders: ripple slopes, the caustic net those ripples throw on the seabed, and a foam grain.
   RG: surface slope (d height / dx, dz) scaled to 0..1, B: caustic light, A: foam noise."""
-import sys, math
+import sys, math; import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from paths import SHIP, TMP
 

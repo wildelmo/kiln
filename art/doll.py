@@ -1,7 +1,7 @@
 """The nesting doll: a lidded jar in peacock turquoise that opens at the waist like a mouth, with a smaller one inside it.
 The copper glaze pools dark in the hollows, runs thin and pale on every rim and is crazed all over; the face is a breach with the fire showing.
 (Oxblood red is kept for the harbour's keeper.)"""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from creature import *
 import paint as brush
 

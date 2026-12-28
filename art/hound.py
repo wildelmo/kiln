@@ -1,8 +1,7 @@
 """The hound: a wine ewer on four broken handles, its pouring lip a muzzle. White ware, crazed all over, with cobalt glaze
 tipped along its back and run down its flanks; the old breaks are mended with gold. (After the concept sheet, round 2.)"""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from creature import *
-
 FINAL = '--final' in sys.argv
 reset(48); C = Creature('hound', 2048 if FINAL else 1024); U = C.B.util
 CLAY = (.60, .54, .47)

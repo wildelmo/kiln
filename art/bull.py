@@ -1,9 +1,8 @@
 """The bull: a storage jar the size of a cart. White ware crazed all over, cobalt glaze tipped over its shoulders and run down its sides,
 gold in the old breaks (after the concept sheet, round 2). A breach is stove through its front with the kiln still burning inside and running
 out over the lip. Its horns are the jar's own lifting handles, one snapped; it walks on four banded props."""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from creature import *
-
 reset(48); C = Creature('bull', 2048 if '--final' in sys.argv else 1024); U = C.B.util
 gz = dict(body=(.60, .54, .47), glaze=(.80, .79, .74), glaze_attr='glaze', soot_attr='soot', drip=.05, drip_scale=8., craze=24., craze_stain=.8, craze_cover=.12, craze_w=.04, wear=.8, grime=.6,
           rings=0., gloss=.06, gold_attr='gold', crack=2.6, speck=.6, scale=2., pour_attr='pour', pour_k=(5.4, 4.0, 1.55), pour_drip=.06)

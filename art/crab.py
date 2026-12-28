@@ -1,7 +1,6 @@
 """The crab: a squat lidded earthenware pot that broke around its middle and learned to bite. Terracotta under a cream slip glaze."""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from creature import *
-
 FINAL = '--final' in sys.argv
 reset(48); C = Creature('crab', 2048 if FINAL else 1024); U = C.B.util
 TERRA = (.46, .19, .10)

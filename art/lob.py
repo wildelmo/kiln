@@ -1,6 +1,6 @@
 """The lobber: a tripod mortar tipped back on stub legs, a pool of fire in its mouth. Rough red-brown stoneware, wood-fired:
 the ash that fell on its shoulders melted to a yellow-green glass and ran down the bare clay in long tears."""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from creature import *
 
 reset(48); C = Creature('lob', 1024); U = C.B.util

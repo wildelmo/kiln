@@ -1,6 +1,6 @@
 """The player's hands: scorched kiln gauntlets with sherds riveted over the knuckles, and a painted porcelain vambrace laced to the forearm.
 Three poses of the right hand (open, grip, fist); the game mirrors them for the left. Fingers point along game -Z (Blender +Y), thumb up."""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import mats, paint as brush
 from bake import Baker

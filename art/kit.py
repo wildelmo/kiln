@@ -11,11 +11,28 @@ ROOT = ART
 OUT = os.path.join(REPO, 'assets')
 
 
+def device(sc):
+    """Render on the graphics card when there is one. KILN_DEVICE = OPTIX, CUDA, HIP, METAL, ONEAPI or CPU picks; unset, the first that works."""
+    want = os.environ.get('KILN_DEVICE', '').upper(); sc.cycles.device = 'CPU'
+    if want == 'CPU': return 'CPU'
+    try:
+        pr = bpy.context.preferences.addons['cycles'].preferences
+        for kind in ([want] if want else ['OPTIX', 'CUDA', 'HIP', 'METAL', 'ONEAPI']):
+            try: pr.compute_device_type = kind; pr.refresh_devices()
+            except Exception: continue
+            devs = [d for d in pr.devices if d.type == kind]
+            if devs:
+                for d in pr.devices: d.use = d.type == kind
+                sc.cycles.device = 'GPU'; return kind + ' ' + ', '.join(d.name for d in devs)
+    except Exception as e: print('no graphics card for cycles:', e)
+    return 'CPU'
+
+
 def reset(samples=32):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
-    sc.cycles.device = 'CPU'
+    print('cycles device', device(sc), flush=True)
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
     sc.cycles.use_adaptive_sampling = True

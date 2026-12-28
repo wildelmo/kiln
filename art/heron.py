@@ -1,7 +1,7 @@
 """The heron: a tall bottle-bird in grey-green celadon, the glaze crazed with dark iron-wire lines, feathers brushed in iron under it;
 its head, beak and legs are dipped in rust-brown iron glaze (after the concept sheet, round 2). Wings are two sherds of a great dish;
 the beak is a pair of blades."""
-import sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from creature import *
 import paint as brush
 
