@@ -39,7 +39,7 @@ class Debris {
       if (!d.rest) {
         d.v.y -= 9.8 * dt;
         d.p.addScaledVector(d.v, dt); const w = d.w.length(); if (w > .01) d.q.premultiply(Q.setFromAxisAngle(B.copy(d.w).divideScalar(w), w * dt));
-        const inD = d.p.x * d.p.x + d.p.z * d.p.z < STAGE.ground * STAGE.ground, h = d.r * .35;
+        const inD = STAGE.on ? STAGE.on(d.p.x, d.p.z) : d.p.x * d.p.x + d.p.z * d.p.z < STAGE.ground * STAGE.ground, h = d.r * .35;
         if (inD && d.p.y < h && d.v.y < 0) { d.p.y = h; if (d.v.y < -1.6) g.audio.tick(d.p, d.r); if (d.v.y < -3.5 && d.r > .3 && d.n === 0) g.fx.puff(d.p, 2, d.r); d.n++; d.v.y *= -.34; d.v.x *= .66; d.v.z *= .66; d.w.multiplyScalar(.55); if (Math.abs(d.v.y) < .5 && d.v.lengthSq() < .5) d.rest = true; }
         if (!inD && d.p.y < (STAGE.sea ?? -9)) { if (d.r > .10 && STAGE.sea !== null) g.fx.splash(d.p.x, d.p.z, clamp(d.r * 2, .3, 1.6)); this.kill(d); return false; }
       }
@@ -307,6 +307,7 @@ export class Game {
     this.time += dt0; this.ropes.length = 0; for (const x of this.soon) if ((x.t -= dt0) <= 0) x.f(); this.soon = this.soon.filter((x) => x.t > 0); if (this.slowT > 0) { this.slowT -= dt0; this.scale = lerp(this.scale, .22, .35); } else this.scale = lerp(this.scale, 1, Math.min(1, dt0 * 5)); const dt = dt0 * this.scale;
     if (this.state === 'play') {
       this.wt += dt; this.runT += dt0; if (this.fever > 0) { this.fever -= dt0; this.chainT = 3.6; if (this.fever <= 0) { this.combo = 1; this.chain = 0; this.chainT = 0; } } else if (this.chainT > 0 && (this.chainT -= dt0) <= 0) { this.combo = 1; this.chain = 0; } if (this.combo < 3) this.fevered = false;
+      if (this.level.direct) { this.level.direct(this, dt, dt0); return this.tail(dt, dt0); }   // a level may run its own show instead of waves (the ride)
       if (!this.gold && !this.w.boss && !this.w.shell && !this.w.skeet && this.wt > 5 && this.alive() && Math.random() < dt0 * .05) { this.gold = true; this.spawn('cup', { brain: 'goldie', size: 1.35, skin: 0 }); }
       this.pace = this.diff * (1.2 + this.heat * .3) * (this.fast || 1); while (this.q.length && (this.q[0][1] <= this.wt || (this.wt > 1 && this.alive() === 0 && (this.quiet = (this.quiet || 0) + dt) > .9)) && this.alive() < 8 + this.heat * 3) { this.quiet = 0; const s = this.q.shift(); this.spawn(s[0], { a: s[2], ...s[3] }); if (s[1] > this.wt) { const sh = s[1] - this.wt; for (const x of this.q) x[1] -= sh; } }
       this.level.onTick?.(this, dt); SHELL.tick(this, dt); const W = this.level.waves;
@@ -331,7 +332,7 @@ export class Game {
       if (hi >= 0) { const q = this.hearts.splice(hi, 1)[0]; this.fx.burst(q.p, 16, 3.4); this.fx.puff(q.p, 3, .6, 1); this.audio.hit(q.p, 6); if (!b.shot.hit) { b.shot.hit = true; this.hits++; } this.score(60, q.p); return false; }
       if (gi >= 0) { this.swat(this.gobs[gi]); if (!b.shot.hit) { b.shot.hit = true; this.hits++; this.bonus.gain(b.gun === 0 ? .075 : .06); } return false; }
       if (hit) { const pt = B.copy(b.p).addScaledVector(b.d, hit.t).clone(); if (!b.shot.hit) { b.shot.hit = true; if (this.state === 'play') this.hits++; this.bonus.gain(b.gun === 0 ? .075 : .06); this.ui.hitmark?.(); } this.fx.impact(pt, b.d, b.pw || 1, b.src || 'bolt'); hit.c.damage(hit.q, b.dmg, pt, b.d, b.src, b.pw); if (b.boom) this.blast(pt, 3, true); return false; }
-      b.p.addScaledVector(b.d, len); b.t += dt; if (b.p.y < .02 && b.p.x ** 2 + b.p.z ** 2 < STAGE.ground ** 2) { this.fx.flash(b.p, .3); this.fx.addSplat(b.p.x, b.p.z, .12); this.fx.burst(b.p.setY(.03), 3, 1.4, .012); if (b.boom) this.blast(b.p.clone(), 3, true); return false; } if (b.p.y < -.6) { this.fx.splash(b.p.x, b.p.z, .4); return false; } return b.t < (b.life || 1.6);
+      b.p.addScaledVector(b.d, len); b.t += dt; if (b.p.y < .02 && (STAGE.on ? STAGE.on(b.p.x, b.p.z) : b.p.x ** 2 + b.p.z ** 2 < STAGE.ground ** 2)) { this.fx.flash(b.p, .3); this.fx.addSplat(b.p.x, b.p.z, .12); this.fx.burst(b.p.setY(.03), 3, 1.4, .012); if (b.boom) this.blast(b.p.clone(), 3, true); return false; } if (b.p.y < (STAGE.deep ?? -.6)) { this.fx.splash(b.p.x, b.p.z, .4); return false; } return b.t < (b.life || 1.6);
     });
     // gobs of glaze
     this.gobs = this.gobs.filter((q) => { q.v.y -= 5.2 * ed; q.p.addScaledVector(q.v, ed); q.t += ed; if (Math.random() < dt * 40) this.fx.glow.add({ x: q.p.x, y: q.p.y, z: q.p.z, s0: q.r * 2.6, s1: .02, life: .3, r: q.violet ? .62 : 1, gr: q.violet ? .3 : .35, b: q.violet ? 1 : .05, a: .5 }); if (q.bomb && Math.random() < dt * 30) this.fx.puff(q.p, 1, .25, 1, .2); if (q.t > q.dur * .97) { if (q.bomb) { const at = q.p.clone(); if (q.back) { const c = q.by; if (c && !c.dead) { c.glaze = 0; c.wear(); c.damage(c.core(), 40, at, q.v.clone().normalize(), 'blast'); } this.blast(at, 2.6, true); this.ui.pop(at.clone().setY(at.y + .6), 'RETURNED!', '#ffc04a', 1.5); this.bonus.gain(.34); } else this.blast(at.setY(.2), 1.9); return false; } if (q.p.distanceTo(this.player.head) < (q.violet ? .42 : .6)) this.hurt(1, q.p); else if (q.violet) this.dodged(); this.fx.burst(q.p, 16, 3); return false; } return true; });
