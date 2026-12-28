@@ -1,0 +1,19 @@
+job 10: crab.py 
+exit 0 after 70 s
+
+00:01.078  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+crab tris 16619 {'body': 5654, 'lid': 4935, 'leg0': 524, 'shin0': 472, 'leg1': 526, 'shin1': 472, 'leg2': 546, 'shin2': 472, 'leg3': 518, 'shin3': 472, 'leg4': 530, 'shin4': 472, 'leg5': 552, 'shin5': 472, '_swatch': 2}
+  bake EMIT x15 24spp 7.6s
+  bake EMIT x15 4spp 6.3s
+  bake EMIT x15 4spp 6.2s
+  bake EMIT x15 4spp 6.2s
+  bake NORMAL x15 4spp 6.3s
+  ktx crab_c.ktx2 639 KB
+  ktx crab_n.ktx2 862 KB
+  ktx crab_m.ktx2 701 KB
+  kmesh crab.kmesh: 14 meshes, 12781 verts, 16617 tris, 336 KB
+01:07.203  render           | Saved: 'D:\git-home\kiln-render\.tmp\crab_a.png'
+rendered D:\git-home\kiln-render\.tmp/crab_a.png 1.9 s
+01:09.110  render           | Saved: 'D:\git-home\kiln-render\.tmp\crab_b.png'
+rendered D:\git-home\kiln-render\.tmp/crab_b.png 1.9 s
