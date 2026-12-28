@@ -49,14 +49,18 @@ def mesh_maps(g, util, scale=1.0):
 def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_deep=None, paint=None, paint_col=COBALT, paint_uv='paint',
             glaze_attr='glaze', glazed=1.0, drip=.06, drip_scale=9., craze=55., craze_stain=.55, wear=.5, grime=.5, rings=160., gloss=.09,
             gold_attr=None, hot_attr='hot', soot_attr=None, crack=7., crack_seed=0., speck=.5, skin=1., hot_gain=1., scale=1.0, gold_map=None, gold_uv='paint', moss_attr=None, hairline=1., paint_k=(4.6, 3.4, 1.45), worn=0., wet=0.,
-            pour_attr=None, pour_k=(5.0, 3.7, 1.5), pour_drip=.07, craze_cover=.55, craze_w=.035):
+            pour_attr=None, pour_k=(5.0, 3.7, 1.5), pour_drip=.07, craze_cover=.55, craze_w=.035, frame=None):
     """body: fired clay colour. glaze: colour at normal thickness; glaze_thin where it runs thin on edges; glaze_deep where it pools.
     paint: image of underglaze brushwork (white = pigment) read through the 'paint' UV. glaze_attr: signed point attribute, >0 is glazed;
     None with glazed=1 means glazed all over, glazed=0 bare clay. scale: multiply all feature sizes (for big scenery).
     pour_attr: signed point attribute, >0 where a second, coloured glaze was poured over the first (it runs down in tears and filters the colour
-    under it by pour_k). craze_cover: lower means crazing over more of the surface (.15 is nearly everywhere); craze_w its line width."""
+    under it by pour_k). craze_cover: lower means crazing over more of the surface (.15 is nearly everywhere); craze_w its line width.
+    frame: Euler rotation from the part's own axes to the axes it was fired in, for a limb that is modelled in one pose and kept in another
+    (glaze runs down the fired Z)."""
     m, g = new_mat(name)
-    P = g.coord('Object'); Ps = g.vm('SCALE', P, scale=1. / scale)
+    P = g.coord('Object')
+    if frame is not None: P = g.mapping(P, rot=tuple(frame))
+    Ps = g.vm('SCALE', P, scale=1. / scale)
     n_big = g.noise(Ps, 2.2, 3, .6)            # 0..1 soft patches
     n_mid = g.noise(Ps, 9., 4, .6)
     n_fine = g.noise(Ps, 60., 3, .6)

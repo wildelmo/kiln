@@ -203,6 +203,52 @@ def blob(name, r=1.0, sub=3, noise_amp=.25, noise_scale=1.5, seed=0, scale=(1, 1
     bm.normal_update(); return new_obj(name, bm)
 
 
+def sculpt(name, balls, res=.05, voxel=None, relax=6, tris_max=None, noise_amp=0., noise_scale=1., seed=0):
+    """Model a soft form as a sculptor builds it up in clay: balls = [(x, y, z, rx, ry, rz[, (ex, ey, ez)])], ellipsoids given by their
+    half-axes (and an optional rotation, Euler radians) that melt into one another where they meet. A negative rx carves instead.
+    The surface of a ball on its own lies on those half-axes."""
+    thr, stiff = .6, 2.; f = math.sqrt(1 - (thr / stiff) ** (1 / 3))
+    mb = bpy.data.metaballs.new(name); mb.resolution = res; mb.render_resolution = res; mb.threshold = thr
+    for b in balls:
+        e = mb.elements.new(type='ELLIPSOID'); e.co = b[:3]; neg = b[3] < 0; rx, ry, rz = abs(b[3]), b[4], b[5]; m = max(rx, ry, rz)
+        e.radius = m / f; e.size_x, e.size_y, e.size_z = rx / m, ry / m, rz / m; e.stiffness = stiff; e.use_negative = neg
+        if len(b) > 6: e.rotation = Euler(b[6]).to_quaternion()
+    mo = bpy.data.objects.new(name + '_mb', mb); bpy.context.scene.collection.objects.link(mo); bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(mo.evaluated_get(dg)); bpy.data.objects.remove(mo, do_unlink=True); bpy.data.metaballs.remove(mb)
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); me.materials.clear()
+    if voxel: mod(o, 'REMESH', mode='VOXEL', voxel_size=voxel, use_smooth_shade=True)
+    if relax: mod(o, 'SMOOTH', factor=.5, iterations=relax)
+    if noise_amp: displace_noise(o, noise_amp, noise_scale, seed)
+    if tris_max and tris(o) > tris_max: mod(o, 'DECIMATE', ratio=tris_max / tris(o))
+    return smooth(o) or o
+
+
+def loft(name, rings, seg=28, sub=5, cap=True, twist=0.):
+    """A limb through cross-sections [(x, y, z, a, b[, n])]: centre, half-width, half-depth and squareness of each section
+    (2 = an ellipse, 4 = a slab with round corners). The width lies along world X where the path allows it."""
+    R = np.array([list(r[:5]) + [r[5] if len(r) > 5 else 2.6] for r in rings], float); m = sub * (len(R) - 1) + 1
+    t = np.linspace(0, len(R) - 1, m); i0 = np.clip(t.astype(int), 0, len(R) - 2); f = (t - i0)[:, None]; f = f * f * (3 - 2 * f) * .5 + f * .5
+    Q = R[i0] * (1 - f) + R[i0 + 1] * f; P = Q[:, :3]
+    T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
+    bm = bmesh.new(); out = []; ext = 3 if cap else 0
+    for jj in range(-ext, m + ext):
+        j = min(max(jj, 0), m - 1); k, off = 1., 0.
+        if jj < 0: e = -jj / ext; k = math.sqrt(max(0, 1 - e * e)); off = -e
+        elif jj >= m: e = (jj - m + 1) / ext; k = math.sqrt(max(0, 1 - e * e)); off = e
+        X = np.array([1., 0, 0]) - T[j] * T[j][0]
+        if np.linalg.norm(X) < .2: X = np.array([0, 0, 1.]) - T[j] * T[j][2]
+        X /= np.linalg.norm(X); Y = np.cross(T[j], X); a, b, n = Q[j, 3:6]; ring = []
+        if twist: c, s_ = math.cos(twist * j / m), math.sin(twist * j / m); X, Y = X * c + Y * s_, Y * c - X * s_
+        for i in range(seg):
+            w = i / seg * TAU; cx, sy = math.cos(w), math.sin(w); e2 = 2. / n
+            ring.append(bm.verts.new(P[j] + X * (abs(cx) ** e2 * np.sign(cx) * a * max(k, .03)) + Y * (abs(sy) ** e2 * np.sign(sy) * b * max(k, .03)) + T[j] * off * min(a, b) * .7))
+        out.append(ring)
+    for j in range(len(out) - 1):
+        for i in range(seg): i2 = (i + 1) % seg; bm.faces.new((out[j][i], out[j][i2], out[j + 1][i2], out[j + 1][i]))
+    if cap: bm.faces.new(reversed(out[0])); bm.faces.new(out[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); o = new_obj(name, bm); smooth(o); return o
+
+
 def boolean(o, cutter, op='DIFFERENCE', solver='EXACT', keep=False):
     m = o.modifiers.new('b', 'BOOLEAN'); m.object = cutter; m.operation = op; m.solver = solver
     active(o); bpy.ops.object.modifier_apply(modifier=m.name)
