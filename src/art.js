@@ -200,7 +200,7 @@ const POT_FRAG = /* glsl */`
     if (dm>.01) { float n3=texture2D(uTex,uv*.83+.37).r, open=smoothstep(.80-dm*1.15,1.-dm*1.15,n3*.7+n2*.3);                       // hurt: its cracks open patch by patch and show the fire inside
       float core=(1.-smoothstep(0.,.010+.034*dm,crack))*open, halo=(1.-smoothstep(0.,.04+.13*dm,crack))*open;
       c=mix(c,lava(.50+.45*n2),clamp(core*1.5,0.,1.))+vec3(1.4,.22,.02)*halo*halo*.35*dm; }
-    if (vI.z>.01) { float h=vI.z, core=1.-smoothstep(0.,.022+.035*h,crack), halo=1.-smoothstep(0.,.09+.20*h,crack), rim=pow(1.-nv,2.4);   // about to strike: fissures open white-hot and the ware round them glows; it stays ware
+    if (vI.z>.01) { float h=vI.z, wd=.28+1.3*smoothstep(.30,.70,texture2D(uTex,uv*.71+.19).r*.7+n2*.3), core=1.-smoothstep(0.,(.022+.035*h)*wd,crack), halo=1.-smoothstep(0.,(.09+.20*h)*wd,crack), rim=pow(1.-nv,2.4);   // about to strike: fissures open white-hot, wide in some patches and hairline in others (an even net of them looked printed on), and the ware round them glows; it stays ware
       vec3 fire=mix(vec3(1.5,.20,.015),vec3(4.2,2.3,.75),core)*(.82+.18*uPulse)*(.7+.6*n2);
       c=c*(1.-.40*h*halo)+fire*(core+halo*halo*.40)*smoothstep(0.,.5,h); c+=vec3(1.7,.42,.06)*rim*h*(.5+.5*uPulse)*.7; }
     c=mix(c,vec3(5.,3.6,2.2),vI.y*.7);
@@ -216,11 +216,17 @@ export function setMat(set, light, defines = {}) {
 }
 export function seaMat() { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, transparent: true, depthWrite: false, premultipliedAlpha: true }); }
 // the far shore: a photograph of the modelled island (art/harbour/band.py), premultiplied, hung on a wall that follows the shoreline
-// The picture is still, but its fire is not: where a texel is fire-coloured, grain from the water tile runs down through it, so the fall pours.
-export function bandMat(tex) { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uMap: { value: tex } }, vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `precision highp float; uniform sampler2D uMap,uWat; uniform float uTime; varying vec2 vUv;
-    void main(){ vec4 c=texture2D(uMap,vUv); float fire=smoothstep(.38,.66,c.r-c.b)*c.a;
-      if (fire>.01) { float n=texture2D(uWat,vec2(vUv.x*90.,vUv.y*14.-uTime*.33)).a, m=texture2D(uWat,vec2(vUv.x*37.+.3,vUv.y*6.-uTime*.19)).a; c.rgb*=1.+fire*(n+m-1.)*1.9; }
+// The picture is still, but its fire is not: inside the window the bake names (fire = u0,u1,v0,v1), where a texel is fire-coloured,
+// grain from the water tile runs down through it as cooling rafts and hot surges, so the fall pours. Outside it nothing is sampled.
+export function bandMat(tex, fire) { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uMap: { value: tex }, uFire: { value: new THREE.Vector4(...(fire || [0, 0, 0, 0])) } }, defines: fire ? { FIRE: 1 } : {},
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `precision highp float; uniform sampler2D uMap,uWat; uniform float uTime; uniform vec4 uFire; varying vec2 vUv;
+    void main(){ vec4 c=texture2D(uMap,vUv);
+      #ifdef FIRE
+      if (vUv.x>uFire.x&&vUv.x<uFire.y&&vUv.y>uFire.z&&vUv.y<uFire.w) { float fire=smoothstep(.45,.75,c.r-c.b)*smoothstep(.10,.35,c.r-c.g)*c.a;
+        if (fire>.01) { float n=texture2D(uWat,vec2(vUv.x*90.,vUv.y*14.-uTime*.33)).a, m=texture2D(uWat,vec2(vUv.x*37.+.3,vUv.y*6.-uTime*.19)).a, k=n+m-1.;
+          c.rgb=mix(c.rgb,c.rgb*vec3(.62,.34,.30),fire*smoothstep(.04,.42,-k)); c.rgb+=fire*vec3(.04,.24,.07)*smoothstep(.10,.50,k); } }
+      #endif
       gl_FragColor=c; }`, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthWrite: false }); }
 export function skyCubeMat(tex) { return new THREE.ShaderMaterial({ uniforms: { uSky: { value: tex } }, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false }); }
 // set: textures from loadSet. skins: creatures that can be glazed, dipped or dusted.

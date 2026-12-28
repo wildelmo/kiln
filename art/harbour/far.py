@@ -54,11 +54,14 @@ def foliage(name, col, scale=.6):
     return haze(mats.finish(m, g, dict(base=base, rough=.75, metal=0., normal=g.bump((n2 - .5) * .25, 1., 1.))))
 
 
-def lava_mat(name, gain=1.8):
+def lava_mat(name, gain=4.):
+    """Molten glaze seen from far off. The colours are picked through the game's tone curve: a body of pure orange, yellow only in the
+    hottest runs, red where it cools, rafts of dark crust. Anything brighter comes out as a white glare, not as fire."""
     m, g = mats.new_mat(name); P = g.coord('Object'); x, y, z = g.xyz(P)
-    w = g.vm('ADD', g.vec(x * .5, y * .5, z * .12), g.vm('SCALE', g.noise(P, .4, 3, .6, out='Color'), scale=.6)); n = g.noise(w, 1.2, 5, .65); crust = g.ss(n, .52, .66)
-    heat = g.ramp((1 - crust) * (.55 + .9 * g.noise(P, .15, 2, .5)), [(0., (.18, .005, .0)), (.45, (.9, .10, .005)), (.8, (1., .30, .03)), (1., (1., .60, .15))])
-    ch = dict(base=(.03, .025, .02), rough=.7, metal=0., emit=g.m('ADD', gain, 0.) * (1 - crust * .97), emit_gain=1., emit_col=heat)
+    w = g.vm('ADD', g.vec(x * .5, y * .5, z * .12), g.vm('SCALE', g.noise(P, .4, 3, .6, out='Color'), scale=.6)); n = g.noise(w, 1.2, 5, .65); crust = g.ss(n, .53, .63)
+    run = g.ss(g.noise(g.vm('ADD', w, g.vec(7.3, 1.9, 4.1)), .75, 3, .55), .30, .70)                   # hot runs and cooler ones, drawn out down the fall
+    heat = g.ramp((1 - crust) * (.20 + .80 * run), [(0., (.010, .0004, 0.)), (.22, (.10, .006, .0003)), (.50, (.62, .028, .001)), (.80, (.85, .060, .003)), (1., (1., .16, .025))])
+    ch = dict(base=(.03, .025, .02), rough=.7, metal=0., emit=g.m('ADD', gain, 0.), emit_gain=1., emit_col=heat)
     return mats.finish(m, g, ch)
 
 
@@ -230,7 +233,7 @@ def build(seed=11):
     pc = catmull(bprof, 40); Lb = float(np.cumsum(np.hypot(*(pc[1:] - pc[:-1]).T))[-1]); C = TAU * 9.2
     img = paint.to_image('bottle_p', paint.strip(2048, C, [(0., Lb * .50, 'solid', 0, dict(a=.95)), (Lb * .13, Lb * .17, 'scroll', 6, dict(lw=.12, seed=5, inv=True)), (Lb * .52, .25, 'rule', 0, {}), (Lb * .56, Lb * .30, 'solid', 0, dict(a=.95)), (Lb * .60, Lb * .10, 'lappets', 16, dict(lw=.09, inv=True))], Lb, 5).density())
     b = lathe('bottle', bprof, 64, smooth_n=40, uv_scale=1 / Lb); b.data.materials.append(porcelain('bottle', img, s=6.)); vp(b, 'streak', lambda p, n: .5); vp(b, 'moss', lambda p, n: 0.); b.location = (42, 140, m3[2]); objs.append(b)
-    lv = lava_mat('lava', 5.5); bpy.ops.mesh.primitive_circle_add(vertices=24, radius=2.9, fill_type='NGON', location=(42, 140, m3[2] + 36.5)); bpy.context.object.data.materials.append(lava_mat('mouth', 8.))
+    lv = lava_mat('lava', 4.); bpy.ops.mesh.primitive_circle_add(vertices=24, radius=2.9, fill_type='NGON', location=(42, 140, m3[2] + 36.5)); bpy.context.object.data.materials.append(lava_mat('mouth', 5.))
     # lava: out of the bottle's foot, over each rim in turn, into the sea
     ang = math.atan2(-(42 - 0), 140 + 3.4)                            # the side that faces the player
     tx, ty = math.cos(ang - .25), math.sin(ang - .25)                 # along the rims, across the flow
@@ -242,15 +245,15 @@ def build(seed=11):
          rim(m2, .86), rim(m2, 1.0, .2), rim(m2, 1.02, -8), (rim(m2, 1.05)[0], rim(m2, 1.05)[1], m1[2] + .4), rim(m1, .9), rim(m1, 1.0, .2), rim(m1, 1.02, -9), (rim(m1, 1.04)[0], rim(m1, 1.04)[1], m0[2] + .4),
          rim(m0, .93), rim(m0, 1.0, .2), rim(m0, 1.015, -10), (rim(m0, 1.02)[0], rim(m0, 1.02)[1], SEA - .5)]
     # a river of it, braided: the main stream and two that split off lower down and find their own way over the rims
-    fall(f, 3.4); fall(f[4:], 1.9, -6.5, 1.2); fall(f[8:], 1.5, 5.6, 1.0); fall(f[12:], 1.2, -11., 1.4)
-    pool = lava_mat('pool', 5.)
+    fall(f, 2.1); fall(f[4:], 1.1, -6.5, 1.2); fall(f[8:], .9, 5.6, 1.0); fall(f[12:], .7, -11., 1.4)
+    pool = lava_mat('pool', 3.6)
     for k, c in enumerate((f[4], f[8], f[12])):                         # where it lands on each terrace it spreads before it finds the next lip
-        bpy.ops.mesh.primitive_circle_add(vertices=20, radius=1., fill_type='NGON', location=(c[0] + tx * (-1. if k else 0.), c[1] + ty * (-1. if k else 0.), c[2] + .12)); d = bpy.context.object; d.scale = (7.5 + k * 2.5, 4.2 + k, 1); d.rotation_euler = (0, 0, ang - .25); d.data.materials.append(pool)
+        bpy.ops.mesh.primitive_circle_add(vertices=20, radius=1., fill_type='NGON', location=(c[0] + tx * (-1. if k else 0.), c[1] + ty * (-1. if k else 0.), c[2] + .12)); d = bpy.context.object; d.scale = (4.6 + k * 1.4, 2.6 + k * .5, 1); d.rotation_euler = (0, 0, ang - .25); d.data.materials.append(pool)
     # steam where it meets the sea, smoke from the mouth leaning downwind
     sx, sy = f[-1][0], f[-1][1]
-    for k in range(5): c = blob('steam', 5 + k * 2.2, 3, .35, .12, k, loc=(sx + k * 3.5 + R.uniform(-2, 2), sy + R.uniform(-3, 3), SEA + 3 + k * 5.5), scale=(1.2, 1.2, 1)); c.data.materials.append(vol('steam%d' % k, (1, 1, 1), .10 / (1 + k * .5), .08))
+    for k in range(5): c = blob('steam', 2.6 + k * 1.2, 3, .35, .12, k, loc=(sx + 2.5 + k * 3. + R.uniform(-1.5, 1.5), sy + R.uniform(-3, 3), SEA + 1.5 + k * 3.6), scale=(1.2, 1.2, 1)); c.data.materials.append(vol('steam%d' % k, (1, 1, 1), .30 / (1 + k * .55), .22))
     for j, c in enumerate((f[4], f[8], f[12])):
-        for k in range(3): b2 = blob('steam', 2.6 + k * 1.5, 3, .35, .12, 30 + j * 3 + k, loc=(c[0] + k * 2.2 + R.uniform(-1.5, 1.5), c[1] + R.uniform(-2, 2), c[2] + 2.5 + k * 3.6), scale=(1.2, 1.2, 1)); b2.data.materials.append(vol('steamt%d_%d' % (j, k), (1, 1, 1), .085 / (1 + k * .6), .11))
+        for k in range(3): b2 = blob('steam', 1.5 + k * .8, 3, .35, .12, 30 + j * 3 + k, loc=(c[0] + 3. + k * 2. + R.uniform(-1., 1.), c[1] + R.uniform(-2, 2), c[2] + 1.4 + k * 2.3), scale=(1.2, 1.2, 1)); b2.data.materials.append(vol('steamt%d_%d' % (j, k), (1, 1, 1), .26 / (1 + k * .6), .30))
     for k in range(14):
         c = blob('smoke', 2.6 + k * 2.4, 3, .45, .16, k + 20, loc=(42 + k * k * .75 + R.uniform(-2, 2), 140 + k * 4, m3[2] + 40 + k * 7.5 - k * k * .16), scale=(1.5, 1.3, .9))
         c.data.materials.append(vol('smoke%d' % k, (.50, .46, .43), .034 / (1 + k * .5), .09))

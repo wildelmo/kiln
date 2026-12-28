@@ -17,7 +17,7 @@ function harbour() {
   add(A.fm.floor, setMat(A.fs, A.fl, { DETAIL: 1 }), 2); add(A.dm.dock, setMat(A.ds, A.dl), 3); add(A.bm.bed, setMat(null, A.bl, { BED: 1 }), 3); add(A.rm.reef, setMat(A.rs, A.rl), 3);
   const sky = add(new THREE.BoxGeometry(2, 2, 2), skyCubeMat(A.sky), 4); sky.frustumCulled = false;
   const wg = new THREE.PlaneGeometry(900, 900, 1, 1); wg.rotateX(-Math.PI / 2); const sea = add(wg, seaMat(), 5); sea.position.y = -.62; sea.updateMatrix();
-  add(A.band.band0, bandMat(A.b0), 6); add(A.band.band1, bandMat(A.b1), 6);                    // the far shore, over the sea it stands in
+  add(A.band.band0, bandMat(A.b0, A.band._meta.fire), 6); add(A.band.band1, bandMat(A.b1), 6);                    // the far shore, over the sea it stands in
   return { home, casters: [], env: A.env, floorL: A.fl, floorK: .495 / 15.7 };
 }
 
