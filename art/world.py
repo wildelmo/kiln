@@ -12,12 +12,14 @@ SEA = -.62                      # water level
 def sun_dir(): return Vector(LIGHT['sun_dir']).normalized()
 
 
-def sky_world(strength=None, disc=False, clear=True):
+def sky_world(strength=None, disc=False, clear=True, elev=None, air=.8, aerosol=.15, ozone=2.5, disc_k=.25):
+    """elev: where the sky's own sun stands, if not where the lamp is (a sunset sky is painted with the sun lower than the light that models the scene).
+    The defaults are a clear, dry day: deep blue overhead, only a thin pale band at the horizon."""
     sc = bpy.context.scene; w = bpy.data.worlds.new('sky'); sc.world = w; w.use_nodes = True; nt = w.node_tree
     sky = nt.nodes.new('ShaderNodeTexSky'); sky.sky_type = 'MULTIPLE_SCATTERING'; d = sun_dir()
-    sky.sun_elevation = math.asin(d.z); sky.sun_rotation = math.atan2(d.x, d.y); sky.sun_disc = disc
-    sky.air_density = .8; sky.aerosol_density = .15; sky.ozone_density = 2.5       # a clear, dry day: deep blue overhead, only a thin pale band at the horizon
-    if disc: sky.sun_size = math.radians(1.2); sky.sun_intensity = .25
+    sky.sun_elevation = math.asin(d.z) if elev is None else elev; sky.sun_rotation = math.atan2(d.x, d.y); sky.sun_disc = disc
+    sky.air_density = air; sky.aerosol_density = aerosol; sky.ozone_density = ozone
+    if disc: sky.sun_size = math.radians(1.2); sky.sun_intensity = disc_k
     bg = nt.nodes['Background']; nt.links.new(sky.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = LIGHT['sky_strength'] if strength is None else strength
     return w, sky
 
