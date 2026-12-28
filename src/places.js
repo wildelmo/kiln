@@ -175,4 +175,5 @@ export const PLACES = [
   // sunset to match the last concept painting. dusk: .55 with sunC [4.4, 2.15, .95], hi [.42, .40, .78] brings back the paler evening
   { sun: [-.70, .17, -.52], sunC: [5.2, 2.0, .62], lo: [.50, .24, .20], hi: [.26, .25, .62], fog: [.50, .20, .24, 1], dusk: 1, isle: [-80, -35, 80], build: terrace, stage: { sea: null, ground: 16, asleep: true, hound: (s) => [s * 14.6, 1, -5], bull: () => [0, -.4, -14] } },
 ];
-if (ART.on) PLACES[0] = HARBOUR;   // the harbour rebuilt from baked art
+const OLD_HARBOUR = PLACES[0]; if (ART.on) PLACES[0] = HARBOUR;   // the harbour rebuilt from baked art
+export const oldHarbour = () => { PLACES[0] = OLD_HARBOUR; };   // if the baked art does not load, the game still starts with the old one

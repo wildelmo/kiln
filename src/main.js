@@ -4,6 +4,7 @@ import { ceramic, U } from './shader.js';
 import { PotShop } from './pots.js';
 import { ART, initArt, loadCreatures, loadGear } from './art.js';
 import { loadHarbour } from './harbour.js';
+import { oldHarbour } from './places.js';
 import { FX, Panel, Popups, text, lavaBallMat, INK, CRM, GOLD, RED, DARK, SLATE, RULE } from './fx.js';
 import { AudioKit } from './audio.js';
 import { Game } from './game.js';
@@ -20,7 +21,7 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: q.has('dev') });
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 1.75)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(+(q.get('res') || 1.0)); document.body.prepend(renderer.domElement);
   try { await Promise.all([document.fonts.load('700 40px Cinzel'), document.fonts.load('600 40px "Barlow Condensed"')]); } catch { /* fallback face */ }
-  if (ART.on) { initArt(renderer); await loadHarbour(); }
+  if (ART.on) { try { initArt(renderer); await loadHarbour(); } catch (e) { console.warn('the new art did not load, using the old art', e); ART.on = false; ART.failed = true; oldHarbour(); } }   // the new art is the default: a failed download or decode must not stop the game
   say('Throwing the harbour', 30); await next(); const L = initLook(renderer);
   say('Firing the creatures', 65); await next(); const art = ART.on ? await loadCreatures(ART.creatures) : {}; const shop = new PotShop(ceramic({ SHADOWED: 1, POTS: 1 }), 900, art); for (const m of shop.meshes) { m.renderOrder = 1; L.scene.add(m); L.dyn.push(m); L.casters.push(m); }
   say('Loading the guns', 88); await next();
@@ -229,6 +230,6 @@ async function boot() {
   }
   if (q.has('dev')) { window.K = { audio, LEVELS, travel, STAGE, get trip() { return trip; }, get S() { return { paused, gunHand, hover, floor: pref.floor, lift, mute: pref.mute, audio: audio.ctx?.state, flat }; }, items, pause, resume, recentre, rig, menu, G, L, renderer, cam, scene, tick, enter, shoot, swap, nextGun, DROPS, inp, view, hold, get gun() { return gun; },  ammo, set gun(v) { gun = v; }, setView(y, p) { yaw = y; pit = p; }, dodge(x, d) { lean.x = x; lean.d = d; F.lx = x * .5; F.ld = d * .48; }, shop, fx }; }
   if (!q.has('dev') || q.has('xr')) renderer.setAnimationLoop(frame);
-  say('', 100); document.body.classList.add('ready'); window.ready = 1;
+  say('', 100); document.body.classList.add('ready'); window.ready = 1; if (ART.failed) $('keys').insertAdjacentText('afterbegin', 'The new art did not load, so this is the old art. Refresh to try again. ');
 }
 boot().catch((e) => { console.error(e); $('load').textContent = 'Something cracked while loading: ' + e.message; });
