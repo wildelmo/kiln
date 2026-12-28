@@ -81,18 +81,22 @@ def part(name, o, pivot, parent=None, tip=None, xform=None, extra=()):
 def about(R, c): return Matrix.Translation(c) @ R.to_4x4() @ Matrix.Translation(-Vector(c))
 XA = about(RA, SH); XL = about(RL, SHL)
 
-# ------------------------------------------------------------------ torso: a heavy chest over a narrow waist, ending in a ball that sits in the hips
-T = [(0, .5, 14, 15.5, 9.6, 11.5), (0, 0, 21.3, 17.5, 7.6, 5.0), (0, 6., 15, 12.5, 5.2, 12.),
-     (-7.7, -6.4, 16.6, 8.3, 4.7, 6.3, (.12, 0, -.22)), (7.7, -6.4, 16.6, 8.3, 4.7, 6.3, (.12, 0, .22)),          # the breast
-     (-8.8, 2.2, 24.4, 9.2, 5.6, 3.7, (0, .34, 0)), (8.8, 2.2, 24.4, 9.2, 5.6, 3.7, (0, -.34, 0)), (0, 1., 26.2, 5.2, 5.4, 4.2),   # shoulders slope up to the neck
-     (-17.6, .4, 21.6, 5.6, 6.2, 5.6), (17.6, .4, 21.6, 5.6, 6.2, 5.6),
-     (-13.2, 3.2, 11., 5.6, 7., 10.), (13.2, 3.2, 11., 5.6, 7., 10.),
-     (0, -.4, 3.2, 10.6, 7.6, 9.2), (-9.5, -2.2, 3.2, 3.7, 5.6, 6.2), (9.5, -2.2, 3.2, 3.7, 5.6, 6.2)]
-for z, y, w, h in ((9.2, -7.5, 3.1, 2.15), (5.0, -7.9, 3.1, 2.05), (.9, -7.7, 3.0, 2.05)):          # the belly, in three courses
-    T += [(-3.15, y, z, w, 2.0, h), (3.15, y, z, w, 2.0, h)]
-torso = sculpt('torso', T, res=.6, relax=10, tris_max=20000, noise_amp=.10, noise_scale=.12, seed=3); mat(torso, m_out); tick('torso')
+# ------------------------------------------------------------------ torso: slabs of muscle laid on a barrel, down to a ball that turns in the skirt
+def coal(name, c, r, seed, sc=(1, 1, 1)):
+    o = xf(blob(name, r, 3, .10, 1.4 / r, seed, scale=sc), loc=c); smooth(o); mat(o, m_coal); attrs(o, hot=lambda p, n: 1.); return o
+def rim(name, c, axis, a, b, t, m=None): o = ring(name, c, axis, a, b, t); mat(o, m or m_blue); attrs(o); return o
+T = [(0, 1., 14.5, 13.8, 8.6, 10.5), (0, 5.2, 16., 13.4, 5., 10.5), (0, .5, 22.4, 15.6, 6.2, 3.3), (0, 1., 25.8, 5.2, 5.4, 3.4),
+     (0, -1.2, 6.5, 9.3, 6.7, 7.6), (0, 0, -.6, 9.3, 9.0, 8.0), (0, -6.3, -.4, 4.8, 2.4, 3.0)]
+for s_ in (-1, 1):
+    T += [(s_ * 7.5, -6.9, 17.3, 7.7, 4.0, 5.5, (.10, 0, s_ * .20)),                                 # the breast, a slab each side
+          (s_ * 8.7, 2.6, 24.5, 8.7, 5., 3.2, (0, -s_ * .36, 0)), (s_ * 16.6, .4, 21.3, 5.0, 5.6, 5.0),      # shoulders sloping up to the neck
+          (s_ * 12.5, 3., 12.4, 4.8, 6.4, 8.6, (0, s_ * .18, 0)),                                   # the back narrowing to the waist
+          (s_ * 9.7, -3.6, 9.0, 3.3, 4.4, 2.2, (0, s_ * .5, 0)), (s_ * 9.2, -3.4, 5.6, 3.1, 4.4, 2.1, (0, s_ * .5, 0)), (s_ * 8.3, -2.6, 1.8, 3.2, 5., 3.6)]
+    for z, y, w, h in ((10.3, -7.9, 2.9, 1.9), (6.5, -8.3, 2.9, 1.8), (2.8, -8.1, 2.8, 1.8)): T += [(s_ * 3.0, y, z, w, 1.9, h)]   # the belly, in three courses
+T += [(0, -11.2, 17.2, -1.1, 1.8, 5.4), (0, -10.3, 6.4, -.5, 1.3, 6.2)]                              # the furrow down the middle
+torso = sculpt('torso', T, res=.5, relax=5, tris_max=22000, noise_amp=.08, noise_scale=.12, seed=3, melt=.35); mat(torso, m_out); tick('torso')
 # the fire in his chest, behind three sherds that were broken once and put back with gold
-HEART = Vector((0., -7.4, 15.2)); cap = dup(torso, 'cap'); cut(cap, xf(blob('c', 6.3, 3, .10, .25, 61, scale=(1., .85, 1.05)), loc=HEART + Vector((0, -2.2, 0))), op='INTERSECT')
+HEART = Vector((0., -7.4, 15.4)); cap = dup(torso, 'cap'); cut(cap, xf(blob('c', 6.3, 3, .10, .25, 61, scale=(1., .85, 1.05)), loc=HEART + Vector((0, -2.2, 0))), op='INTERSECT')
 cut(torso, xf(blob('c', 5.6, 3, .14, .3, 62, scale=(1., .95, 1.05)), loc=HEART + Vector((0, -1.6, 0))), m_hole)
 c1, n1 = HEART + Vector((.9, 0, 0)), Vector((1., 0, .14)); c2, n2 = HEART + Vector((0, 0, -.4)), Vector((-.10, 0, 1.))
 pA = dup(cap, 'plateA'); cut(pA, half(c1, n1)); pB = dup(cap, 'plateB'); cut(pB, half(c1, -n1)); cut(pB, half(c2, -n2)); pC = cap; cut(pC, half(c1, -n1)); cut(pC, half(c2, n2))
@@ -106,18 +110,23 @@ sm = [seam(torso, [c1 + Vector((n1.z * -t, -6, t)) for t in (-6.2, -3, 0, 3, 6.4
 sm += [seam(torso, [HEART + Vector((math.sin(a) * 6.1, -6, math.cos(a) * 6.3)) for a in [i / 14 * TAU for i in range(15)]], .17, 3)]
 sm += [seam(torso, p, .15, 4 + i) for i, p in enumerate(([(-6.2, -9, 15.4), (-10.5, -8, 12.2), (-12.8, -6, 7.2), (-11.4, -6, 2.5)], [(5.4, -9, 12.), (7.2, -9, 7.5), (4.4, -9, 3.2), (5.6, -9, -1.)], [(3.6, -9, 20.8), (9.5, -8, 23.), (15.2, -4, 24.6)]))]
 attrs(torso, pour=pour_t, soot=lambda p, n: max(0., 1 - (p - HEART).length / 7.) * .8, hot=lambda p, n: max(0., 1 - (p - HEART).length / 6.))
+sm += [coal('cs', SH + Vector((1.2, 0, -.3)), 6.0, 81), coal('cs', SHL + Vector((-1.2, 0, -.3)), 6.0, 82), coal('cn', HEAD + Vector((0, 0, .4)), 4.5, 83), rim('rn', (0, 1., 27.3), (0, 0, 1), 5.5, 5.7, .7)]
 part('torso', torso, (0, 0, 0), extra=sm); tick('chest')
 for nm, o in (('plateA', pA), ('plateB', pB), ('plateC', pC)):
     v = [w.co for w in o.data.vertices]; part(nm, o, sum(v, Vector()) / len(v), 'torso')
 heart = xf(blob('heart', 3.4, 3, .16, .5, 63), loc=HEART + Vector((0, .6, 0))); smooth(heart); mat(heart, m_lava); attrs(heart, hot=lambda p, n: 1.); part('heart', heart, HEART + Vector((0, .6, 0)), 'torso')
 
-# ------------------------------------------------------------------ hips and thighs, down into the sea, with a rolled rim that the torso turns in
-H = [(0, .2, -7., 12.6, 8.6, 7.6), (-6.2, 5., -9., 7., 6., 7.), (6.2, 5., -9., 7., 6., 7.)]
-for s in (-1, 1): H += [(s * 7.3, -.6, -14., 8.7, 8.9, 9.), (s * 7.9, -1., -24., 8.2, 8.6, 9.), (s * 8.3, -1.3, -34., 7.6, 8., 9.), (s * 8.6, -1.6, -44., 7., 7.4, 9.), (s * 8.8, -1.8, -54., 6.5, 6.9, 9.)]
-hips = sculpt('hips', H, res=.7, relax=10, tris_max=9000, noise_amp=.10, noise_scale=.12, seed=4); mat(hips, m_out); attrs(hips)
-ell = lambda a: 1. / math.sqrt((math.cos(a) / 12.9) ** 2 + (math.sin(a) / 9.3) ** 2)
-belt = lathe('belt', [(.93, -1.5), (1.03, -1.6), (1.10, -.9), (1.11, .3), (1.05, 1.2), (.96, 1.5), (.90, 1.0)], 56, smooth_n=20, warp=lambda a, r, z, j, i: (r * ell(a), z - .6)); mat(belt, m_blue); attrs(belt)
-part('hips', hips, (0, 0, 0), 'torso', extra=[belt]); tick('hips')
+# ------------------------------------------------------------------ below the waist he is a thrown bell, fluted like a robe, standing in the sea, with his fire showing in a ring where the torso turns
+ss_ = lambda x, a, b: min(1., max(0., (x - a) / (b - a))) ** 2 * (3 - 2 * min(1., max(0., (x - a) / (b - a))))
+SK = [(0, -3.2), (10.9, -3.2), (11.2, .8), (11.8, 1.6), (12.7, 1.4), (13.2, .2), (13.3, -4.4), (13.9, -5.4), (14.3, -9.), (15.6, -20.), (17.6, -34.), (20.2, -48.), (23.4, -62.), (24.6, -66.5), (24.2, -67.5), (0, -67.5)]
+skirt = lathe('hips', SK, 96, wob=lambda a, z, t: 1 + (.030 * math.cos(a * 22) - .012 * math.cos(a * 44)) * ss_(-z, 5.5, 12.) + .12 * ss_(-z, 6., 60.) * abs(math.sin(a)) ** 2); mat(skirt, m_out)
+cleanup(skirt, 1e-3)
+for i in range(14):
+    a = (i + .5) / 14 * TAU; cut(skirt, xf(blob('c', 1., 2, .08, 1., 90 + i, scale=(1.25, 2.2, 1.75)), loc=(math.sin(a) * 13.2, -math.cos(a) * 13.2, -1.8), rot=(0, 0, a)), m_hole)
+assign(skirt, m_coal, lambda c, n, f: n.z > .7 and c.z > -3.6 and math.hypot(c.x, c.y) < 11.)
+attrs(skirt, hot=lambda p, n: (1. if (p.z > -3.6 and math.hypot(p.x, p.y) < 11.2) else max(0., 1 - abs(math.hypot(p.x, p.y) - 12.6) / 1.2) * max(0., 1 - abs(p.z + 1.8) / 2.)),
+      soot=lambda p, n: max(0., 1 - abs(p.z + 1.2) / 3.4) * .6, pour=lambda p, n: (-58.5 - p.z) / 1.5)
+part('hips', skirt, (0, 0, 0), 'torso'); tick('hips')
 
 # ------------------------------------------------------------------ head: an egg with no face, broken open across the brow, the melt still in it
 EGG = [(0, .3), (2.6, .7), (4.6, 2.5), (5.9, 5.5), (6.5, 9.), (6.5, 11.6), (5.9, 14.3), (4.4, 16.4), (2.3, 17.4), (0, 17.7)]
@@ -139,8 +148,6 @@ fire = xf(blob('fire', 5.2, 3, .12, .5, 21, scale=(1., 1., 1.22)), loc=Vector((.
 hot_h = lambda p, n: max(0., 1 - (p - BRK).length / 8.)
 for o in (egg, sA, sB, fire, run): xf(o, loc=HEAD); apply_xf(o)
 attrs(egg, soot=lambda p, n: max(0., 1 - (p - HEAD - BRK).length / 9.5) * .85, hot=lambda p, n: max(0., 1 - (p - HEAD - BRK).length / 8.))
-neck = lathe('neck', [(4.4, 24.6), (5.3, 25.6), (5.6, 27.0), (5.3, 28.0), (4.6, 28.3), (3.6, 27.6)], 36, smooth_n=14); xf(neck, loc=(0, -1., 0)); apply_xf(neck); mat(neck, m_blue); attrs(neck)
-PARTS['torso'][0] = join([PARTS['torso'][0], neck], 'torso'); PARTS['torso'][0].data.name = 'torso'
 part('head', egg, HEAD, 'torso', tip=(0, 0, 17.7))
 part('fire', fire, HEAD + Vector((0, 0, 9.)), 'head', extra=[run])
 for nm, o in (('shellA', sA), ('shellB', sB)):
@@ -148,16 +155,17 @@ for nm, o in (('shellA', sA), ('shellB', sB)):
 
 # ------------------------------------------------------------------ the arm with the hand (modelled held out in front)
 EL = SH + Vector((0, -26., 0)); WR = EL + Vector((0, -24., 0)); KN = WR + Vector((0, -11., .3))
-arm = sculpt('armR', [(SH.x - .5, -1.5, SH.z + .8, 7.2, 8., 7.), (SH.x, -12., SH.z + 1.2, 5.3, 10., 5.), (SH.x - .3, -13., SH.z - 1.4, 5., 10.5, 4.8), (SH.x, -24.4, SH.z, 4.6, 4.2, 4.6)],
-             res=.45, relax=8, tris_max=6000, noise_amp=.08, noise_scale=.14, seed=5); mat(arm, m_arm)
+arm = sculpt('armR', [(SH.x - .6, -2.2, SH.z + 1.2, 7., 7.6, 6.6), (SH.x + .6, -13., SH.z + 1.7, 4.6, 8.4, 4.4), (SH.x - .4, -12.5, SH.z - 1.9, 4.6, 9.6, 4.2), (SH.x, -20.8, SH.z, 4.0, 4.6, 3.9)],
+             res=.4, relax=5, tris_max=5500, noise_amp=.07, noise_scale=.14, seed=5, melt=.4); mat(arm, m_arm)
 attrs(arm, pour=lambda p, n: (n.z - .15) * 3. + (p.y + 9.) * .12 + 1.2 * wave(p.y, .55, 1.) - .6)
-fore = sculpt('foreR', [(EL.x, EL.y - 1.5, EL.z, 4.9, 4.4, 4.8), (EL.x, EL.y - 7., EL.z + .3, 5.6, 7.5, 5.2), (EL.x, EL.y - 15.5, EL.z, 4.6, 7.5, 4.), (EL.x, EL.y - 22.6, EL.z, 4.1, 4., 2.9)],
-              res=.45, relax=8, tris_max=5000, noise_amp=.08, noise_scale=.14, seed=6); mat(fore, m_arm)
+fore = sculpt('foreR', [(EL.x - .8, EL.y - 8.2, EL.z + .9, 4.5, 7.4, 4.3), (EL.x + .9, EL.y - 9., EL.z - .9, 4.3, 7.8, 4.1), (EL.x, EL.y - 16.5, EL.z, 3.9, 6., 3.2), (EL.x, EL.y - 21., EL.z, 3.7, 2.8, 2.6)],
+              res=.4, relax=5, tris_max=4500, noise_amp=.07, noise_scale=.14, seed=6, melt=.4); mat(fore, m_arm)
 attrs(fore, pour=lambda p, n: (n.z - .3) * 3. + (p.y - EL.y + 9.) * .35 - .4)
-d1 = drips('dr', [(SH.x - 3.6, -5., 17.6, 5.2, .30), (SH.x + 1.8, -8.5, 17.9, 7.5, .34), (SH.x - 2.2, -12.5, 17.6, 4.2, .26), (SH.x + 2.9, -15.5, 18.2, 6.2, .30), (SH.x - .6, -19., 18.2, 3.4, .24), (SH.x + 1., -22.5, 18.2, 5., .27)])
-d2 = drips('dr', [(EL.x + 1.6, EL.y - 3.5, 17.6, 5.6, .30), (EL.x - 2.4, EL.y - 6.5, 17.7, 3.6, .25), (EL.x + .4, EL.y - 9.5, 18.2, 4.6, .26)])
-part('armR', arm, SH, 'torso', tip=(0, 0, -26.), xform=XA, extra=[d1])
-part('foreR', fore, SH + Vector((0, 0, -26.)), 'armR', tip=(0, 0, -24.), xform=XA, extra=[d2]); tick('arm')
+d1 = drips('dr', [(SH.x - 3.6, -5., 17.6, 5.2, .30), (SH.x + 1.8, -8.5, 17.9, 7.5, .34), (SH.x - 2.2, -12.5, 17.6, 4.2, .26), (SH.x + 2.9, -15.5, 18.2, 6.2, .30), (SH.x - .6, -19., 18.6, 3.4, .24)])
+d2 = drips('dr', [(EL.x + 1.6, EL.y - 5.5, 17.8, 5.6, .30), (EL.x - 2.4, EL.y - 8.5, 17.9, 3.6, .25), (EL.x + .4, EL.y - 11.5, 18.4, 4.6, .26)])
+part('armR', arm, SH, 'torso', tip=(0, 0, -26.), xform=XA, extra=[d1, rim('re', EL + Vector((0, 3.2, 0)), (0, 1, 0), 4.5, 4.4, .75), coal('ce', EL, 3.9, 84)])
+part('foreR', fore, SH + Vector((0, 0, -26.)), 'armR', tip=(0, 0, -24.), xform=XA, extra=[d2, rim('rf', EL + Vector((0, -2.6, 0)), (0, 1, 0), 4.5, 4.4, .75), rim('rw', WR + Vector((0, 1.6, 0)), (0, 1, 0), 3.9, 2.9, .55), coal('cw', WR, 2.7, 85, (1.2, 1., .85))]); tick('arm')
+FING = [(3.95, .0, 1.28, 1.20, 8.6, 5.), (1.30, -.5, 1.33, 1.26, 9.6, 1.), (-1.35, -.1, 1.26, 1.18, 8.9, -4.), (-3.85, .7, 1.10, 1.04, 7.5, -10.)]
 palm = loft('palm', [(WR.x, WR.y + 1.2, WR.z, 3.9, 2.7, 2.5), (WR.x, WR.y - 2.5, WR.z, 5.1, 2.35, 3.), (WR.x - .1, WR.y - 6.5, WR.z + .15, 5.7, 2.05, 3.3), (WR.x - .1, KN.y, KN.z, 5.6, 1.8, 3.3)], seg=40, sub=6)
 mound = sculpt('mound', [(WR.x + 3.5, WR.y - 3.4, WR.z - 1.3, 2.6, 3.7, 1.7), (WR.x - 3.3, WR.y - 5., WR.z - 1.2, 1.9, 4.4, 1.4)], res=.3, relax=4)
 hand = join([palm, mound], 'handR'); mat(hand, m_arm); displace_noise(hand, .05, .2, 8)
@@ -165,8 +173,8 @@ SEAM = [WR + Vector(v) for v in ((-3.4, -3.2, -4.), (-1.2, -4.6, -4.), (.3, -6.2
 attrs(hand, soot=lambda p, n: max(0., 1 - (p - SEAM[2]).length / 3.2) * .6 * max(0., -n.z))
 hand = join([hand, seam(hand, SEAM, .20, 9, step=.8), seam(hand, [SEAM[1], WR + Vector((-.6, -8.2, -4.)), WR + Vector((-2.4, -10.2, -4.))], .13, 10, step=.8)], 'handR')
 rest = lambda p: XA @ Vector(p)
-part('handR', hand, rest(WR), 'foreR', tip=RA @ Vector((0, -11., .3)), xform=XA)
-FING = [(3.95, .0, 1.28, 1.20, 8.6, 5.), (1.30, -.5, 1.33, 1.26, 9.6, 1.), (-1.35, -.1, 1.26, 1.18, 8.9, -4.), (-3.85, .7, 1.10, 1.04, 7.5, -10.)]
+kn = [coal('ck', Vector((KN.x + dx, KN.y + dy + .5, KN.z)), hw * .95, 86 + i) for i, (dx, dy, hw, ht, L, fan) in enumerate(FING)] + [coal('ck', Vector((WR.x + 4.6, WR.y - 2.3, WR.z - .6)), 1.45, 91)]
+part('handR', hand, rest(WR), 'foreR', tip=RA @ Vector((0, -11., .3)), xform=XA, extra=kn)
 def digit(i, k, d, L0, L1, hw, ht, tipcut):
     """Two pieces: the first ends in a hollow, burning break that the collar of the second hides until it falls."""
     mid = k + d * L0; tip = mid + d * L1
@@ -185,7 +193,7 @@ for i, (dx, dy, hw, ht, L, fan) in enumerate(FING, 1):
 tick('hand')
 
 # ------------------------------------------------------------------ the other arm: a stump (modelled lifted out to his left)
-st = sculpt('armL', [(SHL.x + .5, -1., SHL.z + .6, 7.2, 7.6, 7.)] + [(*(SHL + SD * t), r, r, r) for t, r in ((6., 5.9), (11., 5.6), (16., 5.4), (21., 5.2))], res=.45, relax=8, tris_max=5000, noise_amp=.08, noise_scale=.14, seed=7)
+st = sculpt('armL', [(*(SHL + SD * 2.2 + Vector((0, 0, .8))), 7., 7.4, 6.6)] + [(*(SHL + SD * t), r, r, r) for t, r in ((9., 5.0), (14., 4.9), (19., 4.7), (23., 4.6))], res=.4, relax=5, tris_max=5000, noise_amp=.07, noise_scale=.14, seed=7, melt=.4)
 mat(st, m_stump); st = hollow(st, SHL + SD * 17.5, SD, 4.2, 9., 51, coal=.45)
 attrs(st, pour=lambda p, n: (n.z - .1) * 3. - (p - SHL).length * .16 + 1.4, soot=lambda p, n: max(0., 1 - (p - SHL - SD * 16.).length / 6.) * .7, hot=lambda p, n: max(0., 1 - (p - SHL - SD * 15.).length / 5.))
 part('armL', st, SHL, 'torso', tip=(0, 0, -17.5), xform=XL); tick('stump')
@@ -253,15 +261,14 @@ def look():
     bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=96, radius=8.2); pl = new_obj('plate', bm); pl.location = (0, 0, .02); pl.data.materials.append(flat('pl', (.70, .68, .64), .25))
     rail = lathe('rail', [(15.6, 0), (16., 0), (16., 1.1), (15.6, 1.1)], 96); rail.data.materials.append(fl.data.materials[0])
     bpy.ops.mesh.primitive_plane_add(size=6000, location=(0, 0, -70)); bpy.context.object.data.materials.append(flat('sea', (.02, .04, .08), .12))
-    if '--out' in sys.argv:                                                  # from outside, to check the figure and the pose
-        sc = bpy.context.scene; sc.render.resolution_x, sc.render.resolution_y = 900, 900
-        for tag, eye, at in (('x', (75, -95, 30), (0, 22, 2)), ('y', (-60, -80, 8), (-4, 22, 6))):
-            co = camera(eye, at, 30); co.data.clip_end = 5000; render(f'{TMP}/colossus_{"clay_" if CLAY else ""}{tag}.png', 14 if CLAY else 32)
-        return
-    for tag, at in (('a', (0, 20., 12.)), ('b', (0, 20., 2.5)), ('c', (-14., 8., 9.))):
-        if tag != 'a' and '--one' in sys.argv: break
-        co = camera((0, -3.4, 1.62), at, 10.8); co.data.sensor_fit = 'VERTICAL'; co.data.sensor_height = 24.; co.data.clip_end = 5000
-        render(f'{TMP}/colossus_{"clay_" if CLAY else ""}{tag}.png', 20 if CLAY else 40)
+    views = [v for v in 'abcxy' if '--' + v in sys.argv] or list('abc'); sc = bpy.context.scene; pre = f'{TMP}/colossus_{"clay_" if CLAY else ""}'
+    for tag, at in (('a', (0, 20., 12.)), ('b', (0, 20., 2.5)), ('c', (-14., 8., 9.))):          # from the player's eyes, as wide as the headset
+        if tag not in views: continue
+        co = camera((0, -3.4, 1.62), at, 10.8); co.data.sensor_fit = 'VERTICAL'; co.data.sensor_height = 24.; co.data.clip_end = 5000; render(pre + tag + '.png', 20 if CLAY else 36)
+    sc.render.resolution_x, sc.render.resolution_y = 900, 900
+    for tag, eye, at in (('x', (75, -95, 30), (0, 22, 2)), ('y', (-60, -80, 8), (-4, 22, 6))):   # from outside, to check the figure and the pose
+        if tag not in views: continue
+        co = camera(eye, at, 30); co.data.clip_end = 5000; render(pre + tag + '.png', 14 if CLAY else 28)
 
 
 if RIGONLY: write_rig()
