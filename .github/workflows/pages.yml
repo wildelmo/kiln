@@ -18,7 +18,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir _site && cp -r index.html src vendor music assets next _site/
+      - name: Build the site
+        run: |
+          mkdir _site && cp -r index.html src vendor music assets next _site/
+          # Every deploy gives each script a new address (an import map sends ./src/x.js to ./src/x.js?v=<commit>),
+          # so a refresh can never mix scripts cached from the last deploy with new ones. Art files keep their addresses.
+          v=${GITHUB_SHA::8}
+          map=$(cd _site && for f in src/*.js; do printf '"./%s":"./%s?v=%s",' "$f" "$f" "$v"; done)
+          for p in _site/index.html _site/next/index.html; do
+            sed -i "s#{\"imports\":{\"three\":\"./vendor/three.module.js\"}}#{\"imports\":{${map}\"three\":\"./vendor/three.module.js\"}}#; s#src=\"./src/main.js\"#src=\"./src/main.js?v=${v}\"#" "$p"
+            # stop the deploy if the stamp did not take
+            grep -q "src=\"./src/main.js?v=${v}\"" "$p"
+            grep -q "\"./src/art.js\":\"./src/art.js?v=${v}\"" "$p"
+          done
       - uses: actions/upload-pages-artifact@v3
       - id: deployment
         uses: actions/deploy-pages@v4
