@@ -232,6 +232,29 @@ export function probe(o) { const baked = !!o.env; AU.uEnvLod.value = baked ? 5 :
 export function setMat(set, light, defines = {}) {
   return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uC: { value: set?.c }, uN: { value: set?.n }, uM: { value: set?.m }, uL: { value: light } }, vertexShader: SET_VERT, fragmentShader: SET_FRAG, defines });
 }
+// the sea of the last level, seen from a tower: no bottom to show, a long swell, the low sun's road of glitter, surf round the two things that stand in it
+const SEA5_FRAG = /* glsl */`
+  precision highp float;
+  uniform samplerCube uEnv; uniform sampler2D uWat; uniform vec3 uSun,uSunC; uniform float uTime,uSunK; uniform vec3 uFoot;
+  varying vec3 vW;
+  ${COMMON} ${LIGHT}
+  void main(){
+    vec3 E=cameraPosition-vW; float dist=length(E); vec3 V=E/dist; vec2 p=vW.xz;
+    vec2 a=texture2D(uWat,p*.013+uTime*vec2(.004,.002)).rg-.5, b=texture2D(uWat,p*.047+uTime*vec2(-.007,.005)).rg-.5, c0=texture2D(uWat,p*.0031+uTime*vec2(.0012,-.001)).rg-.5;
+    float near=1./(1.+dist*.004); vec2 g=a*.9+b*.7*near+c0; vec3 N=normalize(vec3(-g.x,1.,-g.y));
+    float nv=max(dot(N,V),.001), F=.02+.98*pow(1.-max(nv,.12),5.);
+    vec3 R=reflect(-V,N); R.y=abs(R.y)+.06; R=normalize(R);
+    vec3 c=textureLod(uEnv,R,2.5).rgb*F+vec3(.010,.014,.040)*(1.-F);
+    float nl=max(dot(N,uSun),0.); c+=uSunC*uSunK*min(sunSpec(N,V,uSun,.11,nl,nv),40.)*nl*F;
+    // surf: round the tower's foot (under the plate) and round the hem of the giant's skirt
+    float fn=texture2D(uWat,p*.05+uTime*vec2(.006,-.004)).a, sw=.5+.5*sin(uTime*.6+dot(p,vec2(.09,.06)));
+    float d0=length(p)-21., d1=length((p-uFoot.xz)*vec2(1.,1.45))-17.5, d=min(d0,d1)+(fn-.5)*5.;
+    float f=(1.-smoothstep(1.+2.*sw,5.+4.*sw,d))*step(-3.,d)*smoothstep(.25,.6,fn+.25*(1.-smoothstep(0.,3.,d)));
+    c=mix(c,vec3(.80,.84,.90)*(uSunC*uSunK*.10+vec3(.10,.08,.16)),f);
+    float edge=1.-smoothstep(520.,740.,dist);
+    gl_FragColor=vec4(toSRGB(tonemap(c))*edge,edge);
+  }`;
+export function sea5Mat(foot = [0, 0, 0]) { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uFoot: { value: new THREE.Vector3(...foot) } }, vertexShader: SEA_VERT, fragmentShader: SEA5_FRAG, transparent: true, depthWrite: false, premultipliedAlpha: true }); }
 export function seaMat() { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, transparent: true, depthWrite: false, premultipliedAlpha: true }); }
 // the far shore: a photograph of the modelled island (art/harbour/band.py), premultiplied, hung on a wall that follows the shoreline
 // The picture is still, but its fire is not: inside the window the bake names (fire = u0,u1,v0,v1), where a texel is fire-coloured,

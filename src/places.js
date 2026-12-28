@@ -7,6 +7,7 @@ import { rng } from './textures.js';
 import { rope, plate, cup, rock, cypress, house } from './world.js';
 import { ART } from './art.js';
 import { HARBOUR } from './harbour.js';
+import { SUMMIT } from './summit.js';
 import { STAGE } from './stage.js';
 
 const TAU = Math.PI * 2, CREAM = '#e9e0cc', COBALT = '#0f2fa6', DAY = [-.68, .62, .24];
@@ -177,3 +178,5 @@ export const PLACES = [
 ];
 const OLD_HARBOUR = PLACES[0]; if (ART.on) PLACES[0] = HARBOUR;   // the harbour rebuilt from baked art
 export const oldHarbour = () => { PLACES[0] = OLD_HARBOUR; };   // if the baked art does not load, the game still starts with the old one
+const OLD_TERRACE = PLACES[4]; if (ART.on) PLACES[4] = { ...SUMMIT, stage: OLD_TERRACE.stage };   // the last level rebuilt round the colossus
+export const oldTerrace = () => { PLACES[4] = OLD_TERRACE; };

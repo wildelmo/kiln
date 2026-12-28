@@ -226,6 +226,10 @@ print('tris', sum(tris(o) for o, *_ in PARTS.values()), {n: tris(v[0]) for n, v 
 
 # ------------------------------------------------------------------ the skeleton, for the game and for the fight
 def g(v): return [round(float(v[0]), 3) + 0., round(float(v[2]), 3) + 0., round(float(-v[1]), 3) + 0.]             # Blender (x, y, z) -> game (x, z, -y)
+def poses_js(): return 'export const POSES = ' + json.dumps({k: game_pose(pose(k)) for k in ('sleep', 'reach', 'grab')}).replace('"', '') .replace('}, ', '},\n  ').replace('{sleep', '{\n  sleep').replace('}}', '},\n}') + ';'
+def write_poses():
+    """Only the poses, into the rig file as it stands (works with --fast: the pivots do not depend on how fine the meshes are)."""
+    f = os.path.join(REPO, 'src', 'colossus_rig.js'); js = open(f).read(); i = js.index('export const POSES = '); open(f, 'w').write(js[:i] + poses_js() + '\n'); print('poses written')
 def write_rig():
     HP = dict(torso=400, hips=1, head=120, fire=60, shellA=40, shellB=40, armR=1, foreR=1, handR=80, armL=40, plateA=30, plateB=30, plateC=30, heart=120)
     rows = []
@@ -239,7 +243,7 @@ def write_rig():
     js += ['  ' + json.dumps(r).replace('"name"', 'name').replace('"parent"', 'parent').replace('"pos"', 'pos').replace('"hp"', 'hp').replace('"min"', 'min').replace('"max"', 'max').replace('"tip"', 'tip').replace('"tris"', 'tris').replace('"', "'") + ',' for r in rows]
     js += ['];', '// Poses worked out with the model (art/colossus.py pose()): rotation of each part about its pivot, radians, for object.rotation.set(x, y, z).',
            '// sleep: as the last level finds him. reach: the concept picture. grab: his hand hung over the whole plate.',
-           'export const POSES = ' + json.dumps({k: game_pose(pose(k)) for k in ('sleep', 'reach', 'grab')}).replace('"', '') .replace('}, ', '},\n  ').replace('{sleep', '{\n  sleep').replace('}}', '},\n}') + ';', '']
+           poses_js(), '']
     open(os.path.join(REPO, 'src', 'colossus_rig.js'), 'w').write('\n'.join(js))
     spec = json.load(open(RIG)); spec['colossus'] = dict(scale=1, hp=400, radius=30, boss=1, parts=[dict(name=r['name'], parent=r['parent'], pos=r['pos'], hp=r['hp'], flags={}, min=r['min'], max=r['max'], tris=r['tris'], tip=r['tip']) for r in rows])
     json.dump(spec, open(RIG, 'w'), indent=1); print('rig written:', len(rows), 'parts')
@@ -260,21 +264,21 @@ def fk(root, local):
 ROOT = Matrix.Translation((0, 34.6, -15.5))              # where he stands in the last level: Blender axes, the plate's floor at the origin
 def pose(kind):
     """Rotation of every part that moves, about its pivot, for a named pose.
-    sleep: as the level finds him, bowed over the terrace with his hand laid across it, fingertips at the rim of the plate.
+    sleep: as the level finds him, bowed over the terrace, his hand standing on its fingertips round the far rim of the plate.
     reach: the concept picture, the open hand coming at the player from the left. grab: the hand hung over the whole plate."""
     Rx = lambda a: Matrix.Rotation(math.radians(a), 3, 'X'); Ry = lambda a: Matrix.Rotation(math.radians(a), 3, 'Y'); Rz = lambda a: Matrix.Rotation(math.radians(a), 3, 'Z')
     if kind == 'sleep': L = {'torso': Rx(9), 'head': Rz(6) @ Rx(28)}
     else: L = {'torso': Rz(8) @ Rx(15), 'head': Rz(-10) @ Rx(22), 'armL': Ry(-104) @ Rx(-12)}
     L['hips'] = L['torso'].inverted(); W = fk(ROOT, L); S_ = W['torso'] @ SH
-    Wr, pc, pole, down = {'sleep': ((-10.5, 26., 3.6), (-9.1, 20.7, 3.2), (-.85, .2, .5), (0, 0, -1.)), 'grab': ((-6., 5., 10.), (1.5, -.5, 7.), (-1., .1, .55), (.08, -.22, -1.)),
+    Wr, pc, pole, down = {'sleep': ((-8.3, 24.6, 10.2), (-6.8, 20., 8.95), (-.85, .2, .5), (0, -.25, -1.)), 'grab': ((-6., 5., 10.), (1.5, -.5, 7.), (-1., .1, .55), (.08, -.22, -1.)),
                           'reach': ((-11.5, 15.5, 11.5), (-6.2, 7.2, 8.6), (-1., .1, .55), (.25, -.62, -.75))}[kind]
     Wr, pc, pole, down = Vector(Wr), Vector(pc), Vector(pole), Vector(down); d = (Wr - S_).length; al = (Wr - S_) / d
     a = (26. ** 2 - 24. ** 2 + d * d) / (2 * d); pole = (pole - al * pole.dot(al)).normalized(); E_ = S_ + al * a + pole * math.sqrt(max(0., 26. ** 2 - a * a))
     Tw = W['torso'].to_3x3(); Ma = basis(E_ - S_, Vector((0, -1, -.3))); Mf = basis(Wr - E_, down); Mh = basis(pc - Wr, down)
     L['armR'] = Tw.inverted() @ Ma; L['foreR'] = Ma.inverted() @ Mf; L['handR'] = Mf.inverted() @ Mh
-    if kind == 'sleep':                                    # the fingers arched, their tips pressing on the tiles
-        for i, sp in zip(range(1, 5), (-10, -3, 4, 12)): L[f'f{i}a'] = Ry(sp) @ Rx(-13 - i); L[f'f{i}b'] = Rx(-12)
-        L['f0a'] = Ry(-30) @ Rx(-6); L['f0b'] = Rx(-10)
+    if kind == 'sleep':                                    # the hand stands on its fingertips over the terrace like a cage, the palm seven metres up
+        for i, sp, c in zip(range(1, 5), (-20, -6, 7, 22), (-40, -44, -42, -36)): L[f'f{i}a'] = Ry(sp) @ Rx(c); L[f'f{i}b'] = Rx(-36)
+        L['f0a'] = Ry(-38) @ Rx(-30); L['f0b'] = Rx(-28)
     else:
         for i, sp in zip(range(1, 5), (-12, -3, 6, 15)): L[f'f{i}a'] = Ry(sp) @ Rx(-10 - 4 * i); L[f'f{i}b'] = Rx(-24 - 3 * i)
         L['f0a'] = Ry(-22) @ Rx(-8); L['f0b'] = Rx(-18)
@@ -326,6 +330,7 @@ def bake():
     studio(); frame(objs, 18, 6, lens=50); render(TMP + '/colossus_bake.png', 32)
 
 
-if RIGONLY: write_rig()
+if '--poses' in sys.argv: write_poses()
+elif RIGONLY: write_rig()
 elif LOOK or CLAY: look()
 else: bake()
