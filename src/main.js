@@ -7,6 +7,7 @@ import { loadHarbour } from './harbour.js';
 import { oldHarbour } from './places.js';
 import { FX, Panel, Popups, text, lavaBallMat, INK, CRM, GOLD, RED, DARK, SLATE, RULE } from './fx.js';
 import { AudioKit } from './audio.js';
+import { GunFeel } from './gunfx.js';
 import { Game } from './game.js';
 import { STAGE, PLAYER_Z } from './stage.js';
 import { LEVELS } from './levels.js';
@@ -62,21 +63,23 @@ async function boot() {
     banner(a, b, t) { banT = t; ban.m.visible = true; ban.draw(a + b, (g, w, h) => { text(g, a, w / 2, h * .36, h * .40, { max: w * .94, face: 'title' }); text(g, b, w / 2, h * .78, h * .15, { fill: '#ffd27a', max: w * .94, lw: .3 }); }); },
     pop: (p, s, c, k) => pops.add(p, s, c, k), rumble: (s) => { for (const i of Object.values(inp)) pulse(i, Math.min(1, s), 90 + s * 90); },
     hitmark() { $('x').classList.remove('h'); void $('x').offsetWidth; $('x').classList.add('h'); }, onGun() { setTimeout(() => swap(1), 900); }, onStart() { gun = base = 0; ammo[0] = cap(0); ammo[1] = cap(1); ammo[2] = ammo[3] = 0; rel = 0; frames = 0; ftime = 0; },
-    arm(n) { ammo[n] = GUNS[n].cap; rel = 0; if (gun !== n) { gun = n; swapA = 1; } audio.reload(null); }, onPerk(k) { if (k === 'tank') { ammo[0] = cap(0); ammo[1] = cap(1); } }, caught() { pulse(inp[other()], .6, 45); },
+    arm(n) { ammo[n] = GUNS[n].cap; rel = 0; if (gun !== n) { gun = n; swapA = 1; } audio.reload(null); }, onPerk(k) { if (k === 'tank') { ammo[0] = cap(0); ammo[1] = cap(1); } }, caught() { pulse(inp[other()], .6, 45); }, felt(big) { feel.kill(big); },
   };
   // cap shots, wait between shots, reload time, auto keeps firing while held, once is thrown away when empty
-  const GUNS = [{ cap: 16, wait: .12, rel: .55, auto: 1, kick: .22 }, { cap: 6, wait: .5, rel: .85, kick: .42 }, { cap: 80, wait: .055, auto: 1, once: 1, kick: .1 }, { cap: 6, wait: .65, once: 1, kick: .45 }];
-  const G = new Game(L, shop, audio, fx, ui); let base = 0, gun = 0, cool = 0, rel = 0, kick = 0, gunHand = 'right', swapA = 0, frames = 0, ftime = 0; const cap = (n) => GUNS[n].cap + (GUNS[n].once ? 0 : G.bonus.n('tank') * (n ? 2 : 8)), ammo = [16, 6, 0, 0], brisk = () => 1 - G.bonus.n('quick') * .22;
+  // the pistol is a hand cannon: fewer, harder shots than it used to fire (16 a magazine, one every .12 s, 2 damage each), the same damage a second and a magazine
+  const GUNS = [{ cap: 13, wait: .15, rel: .55, auto: 1 }, { cap: 6, wait: .5, rel: .85 }, { cap: 80, wait: .055, auto: 1, once: 1 }, { cap: 6, wait: .65, once: 1 }];
+  const G = new Game(L, shop, audio, fx, ui); let base = 0, gun = 0, cool = 0, rel = 0, gunHand = 'right', swapA = 0, frames = 0, ftime = 0; const cap = (n) => GUNS[n].cap + (GUNS[n].once ? 0 : G.bonus.n('tank') * (n ? 2 : 6)), ammo = [13, 6, 0, 0], brisk = () => 1 - G.bonus.n('quick') * .22;
   const inp = {}; // hand -> live XR input
   const pulse = (i, s, ms) => { try { i?.src?.gamepad?.hapticActuators?.[0]?.pulse?.(s, ms); } catch { /* no motor */ } };
+  const feel = new GunFeel(fx, (off, s, ms) => pulse(inp[off ? other() : gunHand], s, ms));
   function swap(n) { if ((n === 1 && G.gunsUnlocked < 2) || (n > 1 && ammo[n] <= 0) || gun === n) return; gun = n; if (n < 2) base = n; swapA = 1; rel = 0; audio.reload(null); }
   function nextGun() { for (let i = 1; i < 4; i++) { const n = (gun + i) % 4; if (n > 1 ? ammo[n] > 0 : n === 0 || G.gunsUnlocked > 1) return swap(n); } }
   const muzzle = new THREE.Vector3(), aimD = new THREE.Vector3();
-  function reload() { if (GUNS[gun].once) { if (ammo[gun] <= 0) swap(ammo[5 - gun] > 0 ? 5 - gun : base); return; } if (rel > 0 || ammo[gun] >= cap(gun)) return; rel = GUNS[gun].rel * brisk(); audio.reload(muzzle); pulse(inp[gunHand], .4, 60); }
+  function reload() { if (GUNS[gun].once) { if (ammo[gun] <= 0) swap(ammo[5 - gun] > 0 ? 5 - gun : base); return; } if (rel > 0 || ammo[gun] >= cap(gun)) return; rel = GUNS[gun].rel * brisk(); audio.reload(muzzle, gun); pulse(inp[gunHand], .4, 60); }
   function shoot(edge) {
     if (paused) { if (edge) menuClick(); return; }
     if (cool > 0 || rel > 0 || swapA > .5) return; if (ammo[gun] <= 0) { audio.dry(muzzle); reload(); return; }
-    if (!(G.fever > 0) || GUNS[gun].once) ammo[gun]--; cool = GUNS[gun].wait * brisk() * (G.fever > 0 ? .75 : 1); kick = 1; G.fire(muzzle, aimD, gun); [() => audio.pistol(), () => audio.shotgun(), () => audio.kettle(), () => audio.mortar()][gun](); const big = gun & 1, f = new THREE.Vector3().copy(muzzle).addScaledVector(aimD, .06); fx.star(f, big ? .34 : .16, .07); fx.flash(f, big ? .42 : .2, 1, .6, .2, .09); if (big) fx.puff(f, 4, .22); pulse(inp[gunHand], big ? 1 : gun ? .45 : .65, big ? 130 : 40); if (ammo[gun] <= 0) setTimeout(reload, 180);
+    if (!(G.fever > 0) || GUNS[gun].once) ammo[gun]--; cool = GUNS[gun].wait * brisk() * (G.fever > 0 ? .75 : 1); G.fire(muzzle, aimD, gun); [() => audio.pistol(), () => audio.shotgun(), () => audio.kettle(), () => audio.mortar()][gun](); feel.fire(gun, muzzle, aimD); if (ammo[gun] <= 0) setTimeout(reload, 180);
   }
 
   // ---- boomerang: it lives in the free hand. Squeeze, swing, let go. No swing also works: it goes where you look
@@ -179,7 +182,7 @@ async function boot() {
     const dt = Math.min(.05, Math.max(.001, (ms - last) / 1000)); const raw = (ms - last) / 1000; last = ms; acc += dt; tick(dt, acc, xf, raw);
   }
   function tick(dt, t, xf, raw = dt) { fpsTick(raw);
-    const xr = renderer.xr.isPresenting; cool -= dt; kick = Math.max(0, kick - dt * 7); swapA = Math.max(0, swapA - dt * 3.4); if (rel > 0 && (rel -= dt) <= 0) ammo[gun] = cap(gun);
+    const xr = renderer.xr.isPresenting; cool -= dt; feel.update(dt); swapA = Math.max(0, swapA - dt * 3.4); if (rel > 0 && (rel -= dt) <= 0) ammo[gun] = cap(gun);
     if (xr && xf) { if (wantCentre > 0) { const p = xf.getViewerPose(renderer.xr.getReferenceSpace()); if (p && (wantCentre > 1 || centre(p))) wantCentre--; } readXR(xf, dt); const c = renderer.xr.getCamera(); G.player.head.setFromMatrixPosition(c.matrixWorld); if (G.state === 'play' && !paused && raw < .5) { frames++; ftime += raw; } pace(raw); }
     else { yaw = Math.max(-1.9, Math.min(1.9, yaw)); pit = Math.max(-.9, Math.min(1.1, pit)); const s = G.shakeV * .012; F.lx = (F.lx || 0) + (lean.x * .5 - (F.lx || 0)) * Math.min(1, dt * 11); F.ld = (F.ld || 0) + (lean.d * .48 - (F.ld || 0)) * Math.min(1, dt * 11); cam.position.set(F.lx, 1.62 - F.ld, 0); cam.rotation.set(pit + Math.sin(t * 61) * s, yaw + Math.sin(t * 47) * s, 0, 'YXZ'); if (!flat && !q.has('dev')) cam.rotation.y += Math.sin(t * .13) * .22; cam.updateMatrixWorld(); G.player.head.setFromMatrixPosition(cam.matrixWorld); }
     const head = G.player.head, hq = xr ? q1.setFromRotationMatrix(renderer.xr.getCamera().matrixWorld) : cam.getWorldQuaternion(q1); v1.set(0, 0, -1).applyQuaternion(hq); v2.set(0, 1, 0).applyQuaternion(hq); G.player.gaze.copy(v1); audio.listen(head, v1, v2); hurtM.material.uniforms.uF.value.copy(v1); hurtM.position.copy(head); hurtM.visible = G.hurtV > .01; hurtM.material.uniforms.uH.value = G.hurtV;
@@ -191,7 +194,7 @@ async function boot() {
     if (tapDir) { v1.copy(head).addScaledVector(tapDir, 12); aimD.copy(v1).sub(muzzle).normalize(); if (paused) { menuHover(head, tapDir); menuClick(); } else shoot(true); tapDir = null; }
     if (!xr && down && GUNS[gun].auto && !paused) shoot();
     if (xr && gi) { const w = lastAim.angleTo(aimD) / dt; if (w > 9 && aimD.y > .35) reload(); lastAim.copy(aimD); }
-    qx.setFromAxisAngle(v1.set(1, 0, 0), kick * GUNS[gun].kick - Math.sin(Math.min(1, swapA) * Math.PI) * 1.1 + (rel > 0 ? Math.sin(Math.min(1, rel * 1.4) * Math.PI) * .5 : 0)); gunRoot.quaternion.multiply(qx); gunRoot.position.addScaledVector(aimD, -kick * GUNS[gun].kick * .12); gunRoot.updateMatrixWorld(true);
+    feel.pose(gunRoot, aimD, -Math.sin(Math.min(1, swapA) * Math.PI) * 1.1 + (rel > 0 ? Math.sin(Math.min(1, rel * 1.4) * Math.PI) * .5 : 0)); gunRoot.updateMatrixWorld(true);
     const af = rel > 0 ? 1 - rel / (GUNS[gun].rel * brisk()) : ammo[gun] / cap(gun); if (gun === 0) guns[0].orbs[0].want = af; else if (gun === 1) guns[1].orbs.forEach((o, i) => { o.want = Math.max(0, Math.min(1, af * 3 - i)); }); guns[gun].orbs.forEach((o) => o.update(dt));
     pose(gh, 'grip'); gh.quaternion.copy(gunRoot.quaternion).multiply(qx.setFromEuler(new THREE.Euler(-.12, 0, 0))); gh.position.copy(gunRoot.position).add(v1.set(gunHand === 'right' ? .026 : -.026, -.062, .082).applyQuaternion(gunRoot.quaternion)); gh.children.forEach((c) => { c.scale.setScalar(1); });
     laser.visible = xr && !!gi && (paused || G.state !== 'play'); if (laser.visible) { laser.position.copy(muzzle); laser.quaternion.copy(gunRoot.quaternion); laser.scale.set(1, 1, 7); }
@@ -201,7 +204,7 @@ async function boot() {
 
     v2.set(0, 0, -1).applyQuaternion(xr ? q1.setFromRotationMatrix(renderer.xr.getCamera().matrixWorld) : cam.getWorldQuaternion(q1)); if (paused) { if (xr) { const h = menuHover(muzzle, aimD); laser.scale.z = h ? h.distance : 7; } else menuHover(head, v2); menuTick(head, v2); } else G.update(dt); tripTick(dt);
     // instanced shots
-    let n = 0; for (const b of G.bolts) if (n < 80) { q1.setFromUnitVectors(v1.set(0, 0, 1), b.d); boltM.setMatrixAt(n++, mat.compose(b.p, q1, v2.set(b.r, b.r, b.boom ? b.r * .3 : b.r * 3))); if (Math.random() < .5) fx.glow.add({ x: b.p.x, y: b.p.y, z: b.p.z, s0: b.r * 7, s1: .01, life: .1, r: 1, gr: .5, b: .12, a: .55 }); } boltM.count = n; boltM.visible = n > 0; boltM.instanceMatrix.needsUpdate = true;
+    let n = 0; for (const b of G.bolts) if (n < 80) { q1.setFromUnitVectors(v1.set(0, 0, 1), b.d); const far = b.p.distanceTo(head), r = Math.max(b.r, far * .0021), big = b.gun === 0 ? 5 : 3; boltM.setMatrixAt(n++, mat.compose(b.p, q1, v2.set(r, r, b.boom ? r * .3 : b.r * big * Math.max(1, far * .04)))); if (b.gun === 0 || b.boom || Math.random() < .5) fx.glow.add({ x: b.p.x, y: b.p.y, z: b.p.z, s0: r * (b.gun === 0 ? 9 : 7), s1: .01, life: b.gun === 0 ? .14 : .1, r: 1, gr: .5, b: .12, a: .55 }); } boltM.count = n; boltM.visible = n > 0; boltM.instanceMatrix.needsUpdate = true;
     n = 0; let nv = 0; q1.identity(); for (const b of [...G.gobs, ...G.hearts]) { const w = Math.sin(t * 17 + n) * .12; if (b.violet) { if (nv < 8) gobV.setMatrixAt(nv++, mat.compose(b.p, q1, v2.set(b.r * (1 - w), b.r * (1 + w), b.r))); } else if (n < 22) gobM.setMatrixAt(n++, mat.compose(b.p, q1, v2.set(b.r * (1 + w), b.r * (1 - w), b.r))); }
     for (const r of G.rings) if (n < 24 && r.r > .8) { const k = .2 + Math.sin(t * 22) * .03; gobM.setMatrixAt(n++, mat.compose(r.f, q1, v2.set(k, k, k))); }
     gobM.count = n; gobM.visible = n > 0; gobM.instanceMatrix.needsUpdate = true; gobV.count = nv; gobV.visible = nv > 0; gobV.instanceMatrix.needsUpdate = true;
@@ -228,7 +231,7 @@ async function boot() {
       else { const won = G.state === 'won'; text(g, won ? 'KILN COLD' : 'SHATTERED', w / 2, h * .15, h * .21, { max: w * .95, face: 'title' }); text(g, G.pts.toLocaleString(), w * .40, h * .43, h * .26, { fill: '#ffd27a', max: w * .62 }); text(g, G.rank, w * .84, h * .43, h * .34, { fill: won ? GOLD : CRM }); text(g, `Hit rate ${Math.round(G.acc * 100)}%   Cracked ${G.parries}   Best chain ×${G.maxCombo}`, w / 2, h * .68, h * .08, { lw: .32, max: w * .96 }); text(g, (G.rec ? 'New record.  ' : '') + (won ? 'Shoot the pot to go again' : 'Shoot the pot to try this round again') + (frames > 200 ? `   ${Math.round(frames / ftime)} fps` : ''), w / 2, h * .85, h * .08, { fill: '#ffd27a', lw: .32, max: w * .96 }); }
     }); }
   }
-  if (q.has('dev')) { window.K = { audio, LEVELS, travel, STAGE, get trip() { return trip; }, get S() { return { paused, gunHand, hover, floor: pref.floor, lift, mute: pref.mute, audio: audio.ctx?.state, flat }; }, items, pause, resume, recentre, rig, menu, G, L, renderer, cam, scene, tick, enter, shoot, swap, nextGun, DROPS, inp, view, hold, get gun() { return gun; },  ammo, set gun(v) { gun = v; }, setView(y, p) { yaw = y; pit = p; }, dodge(x, d) { lean.x = x; lean.d = d; F.lx = x * .5; F.ld = d * .48; }, shop, fx }; }
+  if (q.has('dev')) { window.K = { audio, feel, LEVELS, travel, STAGE, get trip() { return trip; }, get S() { return { paused, gunHand, hover, floor: pref.floor, lift, mute: pref.mute, audio: audio.ctx?.state, flat }; }, items, pause, resume, recentre, rig, menu, G, L, renderer, cam, scene, tick, enter, shoot, swap, nextGun, DROPS, inp, view, hold, get gun() { return gun; },  ammo, set gun(v) { gun = v; }, setView(y, p) { yaw = y; pit = p; }, dodge(x, d) { lean.x = x; lean.d = d; F.lx = x * .5; F.ld = d * .48; }, shop, fx }; }
   if (!q.has('dev') || q.has('xr')) renderer.setAnimationLoop(frame);
   say('', 100); document.body.classList.add('ready'); window.ready = 1; if (ART.failed) $('keys').insertAdjacentText('afterbegin', 'The new art did not load, so this is the old art. Refresh to try again. ');
 }

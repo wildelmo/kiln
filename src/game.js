@@ -22,6 +22,15 @@ class Debris {
       this.list.push({ id: this.g.shop.add(s.id), p, q, v, w: new THREE.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)).divideScalar(1 + r * 2), s: scale, sk, r: r * scale, t: 0, life: rnd(2.6, 4.2) + (scale > 1.5 ? 2 : 0), heat: rnd(.2, .8), n: 0 });
     }
   }
+  // a shot that does not break a part still knocks flakes off it: they come back out of the wound, toward whoever fired, white-hot for a moment
+  chip(part, scale, pt, dir, pw, sk = 0) {
+    const S = part.d.shards; if (!S || !S.length) return;
+    for (let n = pw > 1.5 ? 3 : pw > .8 ? 2 : 1; n > 0; n--) {
+      if (this.list.length > 420) this.kill(this.list.shift()); const s = S[(Math.random() * S.length) | 0], r = s.r || (s.r = this.g.shop.radius(s.id)), k = Math.min(scale * .6, rnd(.045, .09) * Math.pow(pw, .3) * Math.max(1, Math.sqrt(scale)) / r);
+      const v = new THREE.Vector3(rnd(-1, 1), rnd(-.4, 1), rnd(-1, 1)).multiplyScalar(1.8 * Math.sqrt(pw)).addScaledVector(dir, -rnd(1.2, 3.6) * Math.sqrt(pw)); v.y += rnd(1, 2.6);
+      this.list.push({ id: this.g.shop.add(s.id), p: pt.clone(), q: new THREE.Quaternion(Math.random() - .5, Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize(), v, w: new THREE.Vector3(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)), s: k, sk, r: r * k, t: 0, life: rnd(1.1, 1.9), heat: 0, n: 0, hot: 1 });
+    }
+  }
   kill(d) { this.g.shop.drop(d.id); }
   update(dt) {
     const g = this.g;
@@ -34,7 +43,7 @@ class Debris {
         if (inD && d.p.y < h && d.v.y < 0) { d.p.y = h; if (d.v.y < -1.6) g.audio.tick(d.p, d.r); if (d.v.y < -3.5 && d.r > .3 && d.n === 0) g.fx.puff(d.p, 2, d.r); d.n++; d.v.y *= -.34; d.v.x *= .66; d.v.z *= .66; d.w.multiplyScalar(.55); if (Math.abs(d.v.y) < .5 && d.v.lengthSq() < .5) d.rest = true; }
         if (!inD && d.p.y < (STAGE.sea ?? -9)) { if (d.r > .10 && STAGE.sea !== null) g.fx.splash(d.p.x, d.p.z, clamp(d.r * 2, .3, 1.6)); this.kill(d); return false; }
       }
-      const k = d.s * ss(d.life, d.life - .5, d.t); g.shop.mat(d.id, M.compose(d.p, d.q, C.setScalar(Math.max(k, .001)))); g.shop.tint(d.id, 0, 0, 0, d.sk); return true;
+      const k = d.s * ss(d.life, d.life - .5, d.t); g.shop.mat(d.id, M.compose(d.p, d.q, C.setScalar(Math.max(k, .001)))); g.shop.tint(d.id, 0, d.hot ? Math.max(0, 1 - d.t * 5) : 0, 0, d.sk); return true;
     });
   }
 }
@@ -72,7 +81,15 @@ class Creature {
     if (this.wind) this.wind = Math.min(1, this.wind + dt / this.windDur);
     if (this.st === 'hang' || this.st === 'vault') this.dipped(dt, g, h); else this[this.brain](dt, g, h); if (this.dead) return; this.rage(dt, g); this.vs = (this.vs || 0) + (this.sp - (this.vs || 0)) * Math.min(1, dt * 10); this.sp = this.vs; this.gait += this.sp * dt; this.anim(dt);
     for (const q of this.r.parts) { if (q.flash > 0) q.flash = Math.max(0, q.flash - dt * 9); q.heat = this.heatOf(q); }
-    this.r.sync();
+    this.reel(dt);
+  }
+  // Being shot shoves a pot back and jolts the part that was struck, and both spring back. It is drawn (and can be hit) where it
+  // reels to, but where it stands in the fight does not move: a shove never slows an attack down.
+  knock(q, dir, pw) { const J = this.jolt ||= { d: new THREE.Vector3(), k: 0, a: 0, q: null, s: 1 }; J.d.copy(dir); J.d.y *= .3; J.k = Math.min(1.8, J.k + pw); J.a = Math.min(1.5, (J.q === q ? J.a : 0) + pw); J.q = q; J.s = Math.random() < .5 ? -1 : 1; }
+  reel(dt) {
+    const J = this.jolt; if (!J || J.k + J.a < .01 || this.dead) return this.r.sync(); J.k *= Math.exp(-dt * 10); J.a *= Math.exp(-dt * 8);
+    const m = .075 / Math.max(.8, (this.s.radius || 1) * (this.s.boss ? 2.5 : 1)), o = J.q && J.q.alive ? J.q.o : null, ax = J.a * (this.s.boss ? .05 : .16), az = ax * .5 * J.s;
+    this.p.addScaledVector(J.d, J.k * m); if (o) { o.rotation.x -= ax; o.rotation.z += az; } this.r.sync(); this.p.addScaledVector(J.d, -J.k * m); if (o) { o.rotation.x += ax; o.rotation.z -= az; }
   }
   // every boss also throws violet blades, more of them as it gets hurt. They cannot be shot, only dodged
   rage(dt, g) {
@@ -145,14 +162,14 @@ class Creature {
     else if (this.st === 'back') { this.pose = lerp(this.pose, 0, dt * 4); this.face(h, dt * 3); if (this.tt > .4 && this.walk(this.p.x * .9, -3.4, 2.6, dt)) this.go('pace'); }
     else if (this.st === 'stun') { this.pose = lerp(this.pose, -.6, dt * 6); if (this.tt > this.stun) { this.wind = 0; this.go('back'); } }
   }
-  quake(s) { this.g.audio.boom(this.p); for (let i = 0; i < 9; i++) this.g.fx.puff(A.set(this.p.x + rnd(-1.4, 1.4), .15, this.p.z + rnd(-1, 1.2)), 1, .8 * s); this.g.shake(.5 * s); }
+  quake(s) { this.g.audio.slam(this.p, s); for (let i = 0; i < 9; i++) this.g.fx.puff(A.set(this.p.x + rnd(-1.4, 1.4), .15, this.p.z + rnd(-1, 1.2)), 1, .8 * s); this.g.shake(.5 * s); }
   giant(dt, g, h) {
     const base = -1.35, arms = ['L', 'R'].filter((s) => this.B['fist' + s].alive);
     if (Math.random() < dt * 5 && this.B.neck.alive) { A.set(0, .85, 0).applyMatrix4(this.B.neck.o.matrixWorld); g.fx.puff(A, 1, 1.3, 1, .6); }
     if (this.st === 'enter') { this.p.y = lerp(-8.6, base, ss(0, 3.4, this.tt)); this.p.x = lerp(-1.5, 0, ss(0, 4, this.tt)); this.p.z = lerp(-16.5, -12.2, ss(1, 4.4, this.tt)); this.sp = 1; if (Math.random() < dt * 9) g.plop(this.p.x + rnd(-2, 2), this.p.z + rnd(-1, 2), 2); if (!this.roar && this.tt > 3.2) { this.roar = 1; g.audio.growl(this.p, 3); g.shake(1); } if (this.tt > 4.6) this.go('idle'); }
     else if (this.st === 'idle') { this.fist = null; this.sway = Math.sin(this.t * .5) * 2.0; this.p.x = lerp(this.p.x, this.sway, dt); this.sp = .7; this.face(h, dt * 2); const rage = this.B.body.hp < this.s.hp * .45 || !arms.length; if (this.tt > (rage ? 1.0 : 1.7)) { this.n = (this.n || 0) + 1; if (arms.length && this.n % 3 !== 0) { this.fist = arms[(Math.random() * arms.length) | 0]; this.go('raise'); this.windup(rage ? 1.75 : 2.1, 70); g.audio.growl(this.p, 2); } else { this.volley = rage ? 5 : 3; this.go('puff'); this.windup(1.2, 200); } } }
     else if (this.st === 'raise') { this.face(h, dt * 2); this.pose = lerp(this.pose, 1, dt * 3); if (this.wind >= 1) { this.go('slam'); } }
-    else if (this.st === 'slam') { this.pose = lerp(this.pose, -1, dt * 14); if (this.tt > .22 && !this.hitd) { this.hitd = 1; this.wind = 0; A.set(this.fist === 'L' ? -2.4 : 2.4, .1, -6.6); g.audio.boom(A); g.shake(1.2); g.wave3(A); for (let i = 0; i < 12; i++) g.fx.puff(B.set(A.x + rnd(-1, 1), .2, A.z + rnd(-1, 1)), 1, 1); } if (this.tt > 1.1) { this.hitd = 0; this.go('idle'); } }
+    else if (this.st === 'slam') { this.pose = lerp(this.pose, -1, dt * 14); if (this.tt > .22 && !this.hitd) { this.hitd = 1; this.wind = 0; A.set(this.fist === 'L' ? -2.4 : 2.4, .1, -6.6); g.audio.slam(A, 1.6); g.shake(1.2); g.wave3(A); for (let i = 0; i < 12; i++) g.fx.puff(B.set(A.x + rnd(-1, 1), .2, A.z + rnd(-1, 1)), 1, 1); } if (this.tt > 1.1) { this.hitd = 0; this.go('idle'); } }
     else if (this.st === 'puff') { this.face(h, dt * 2); this.lean = 1; if (this.wind >= 1) { this.wind = 0; this.go('spew'); this.k = 0; } }
     else if (this.st === 'spew') { if (this.tt > this.k * .42) { this.k++; g.gob(this.mouth(new THREE.Vector3()), 1.7, 1.5, (this.k - this.volley / 2) * .5); g.audio.spit(this.p); } if (this.k >= this.volley) { if (g.alive() < 4 && this.n % 2) g.spawn('crab', { a: rnd(-1, 1) }); this.go('idle'); } }
     else if (this.st === 'stun') { this.pose = lerp(this.pose, 0, dt * 4); this.fist = null; if (this.tt > this.stun) this.go('idle'); }
@@ -193,16 +210,18 @@ class Creature {
     return best ? { c: this, q: best, t: bt } : null;
   }
   strip(at) { this.glaze = 0; this.wear(); const g = this.g; g.fx.ring(at, 1.5, .3); g.fx.burst(at, 14, 3.5, .03); g.audio.shatter(at, 1.7); g.score(100, null); g.ui.pop(at, 'CRACKED OPEN!', '#8fc0ff', 1.2); if (!this.s.boss || this.brain === 'dipbull') { this.wind = 0; this.stun = this.s.boss ? 2 : .8; if (this.st !== 'hang') this.go('stun'); } }
-  damage(q, n, pt, dir, src = 'bolt') {
+  // pw: how hard the shot lands (1 = a pistol ball). It sets how far the pot reels, how many chips fly, and how far the pieces go if it breaks.
+  damage(q, n, pt, dir, src = 'bolt', pw = 1) {
     if (this.dead || !q.alive) return; const g = this.g, body = this.r.parts[0]; let k = n;
     if (this.glaze > 0 && !(q.heat > .3)) { if (src === 'rang' || src === 'blast') return this.strip(pt.clone()); if (src === 'pellet' && (this.glaze -= n) <= 0) return this.strip(pt.clone()); g.audio.clang(pt); g.deflected(pt); return; }
     if (this.guard && (k = this.guard(q, k, pt, src)) <= 0) { if (!this.dead) g.audio.clang(pt); return; } if (this.kind === 'giant') { if (q === body) { A.copy(pt); this.mouth(B); k *= A.distanceTo(B) < 1.7 ? 1.25 : .3; } if (q.d.hp > 90) k = 0; }
     if (q.d.crit) k *= 1.3; q.hp -= k; q.flash = 1; const mx = q.max || (q === body && this.kind === 'giant' ? this.s.hp : q.d.hp); q.dmg = Math.max(q.dmg, clamp(1 - q.hp / mx, .25, 1)); g.audio.hit(pt, 3 * (1 - q.hp / mx));
+    this.force = src === 'pellet' ? 1.5 : src === 'blast' ? 1.6 : clamp(.75 + .4 * pw, .85, 1.7); if (dir && k > 0) { this.knock(q, dir, pw); if (q.hp > 0 && pt) g.debris.chip(q, this.s.scale || 1, pt, dir, pw, this.r.skin); }
     if (this.wind) { this.hurtIn += k; const need = this.need ?? { crab: 0, hound: 3, heron: 2.5, bull: 7, giant: 8, swift: 0, plate: 0 }[this.kind]; const right = this.hotq ? q === this.hotq : this.kind !== 'giant' || this.fist && /fist|fore|arm/.test(q.d.name) || !this.fist; if (need > 0 && right && this.hurtIn >= need * (this.tough || 1) && this.st !== 'stun') this.interrupt(); }
     if (q.hp <= 0) { if (q.d.vital) this.die(false, dir, pt); else this.lose(q, dir); }
   }
   lose(q, dir) {
-    if (this.shed) return this.shed(q, dir); const g = this.g; for (const s of this.r.subtree(q)) { g.break(this, s, dir, 1); this.r.remove(s); }
+    if (this.shed) return this.shed(q, dir); const g = this.g; for (const s of this.r.subtree(q)) { g.break(this, s, dir, this.force || 1); this.r.remove(s); }
     if (/leg|shin|foot/.test(q.d.name)) this.lame++; const body = this.r.parts[0];
     if (this.kind === 'giant') { body.hp -= 8; body.dmg = Math.min(1, body.dmg + .12); if (body.hp <= 0) return this.die(false, dir, q.o.getWorldPosition(new THREE.Vector3())); if (/arm|fore|fist/.test(q.d.name) && this.fist) { this.interrupt(); } }
     else if (q.d.crit || /neck/.test(q.d.name)) { this.die(false, dir); return; } else { body.hp -= 1; if (body.hp <= 0) { this.die(false, dir); return; } }
@@ -211,10 +230,10 @@ class Creature {
   }
   die(silent, dir) {
     if (this.dead) return; if (!silent && this.last && this.last(dir)) return; this.dead = true; const g = this.g; A.copy(this.r.parts[0].d.c).applyMatrix4(this.r.parts[0].o.matrixWorld); const at = A.clone();
-    for (const q of this.r.parts) if (q.alive) g.break(this, q, dir, q.d.vital ? 1.35 : 1); this.r.dispose();
+    for (const q of this.r.parts) if (q.alive) g.break(this, q, dir, (q.d.vital ? 1.35 : 1) * (this.force || 1)); this.r.dispose();
     const big = this.s.boss ? 4 : { crab: .8, hound: 1, heron: 1.1, bull: 2.2, swift: .6, plate: .5 }[this.kind] || 1; g.audio.shatter(at, big); g.fx.burst(at, 10 + big * 14, 2.5 + big, .03 + big * .012); g.fx.flash(at, big * 1.9, 1, .5, .12, .28); g.fx.ring(at, big * 1.7, .35); if (big > 2) { g.audio.boom(at); g.fx.puff(at, 10, big); }
     if (!silent && g.state === 'play' && !g.q.length && !this.s.boss && this.kind !== 'plate' && g.alive() === 0) g.slow(.4); // the last pot of a round goes in slow motion
-    if (!silent) { g.kills++; g.heat = Math.min(1, g.heat + .035); if (this.kind === 'plate') g.smashed++; g.bonus.kill(this, at); g.score(this.s.score, at, true); if (big > 2) g.slow(this.s.boss ? 1.8 : .45); if (this.st === 'hang') g.ui.pop(at, 'UNDIPPED!', '#fdf6e6', 1.1); g.fallen(this, at); }
+    if (!silent) { g.kills++; g.ui.felt?.(big); g.heat = Math.min(1, g.heat + .035); if (this.kind === 'plate') g.smashed++; g.bonus.kill(this, at); g.score(this.s.score, at, true); if (big > 2) g.slow(this.s.boss ? 1.8 : .45); if (this.st === 'hang') g.ui.pop(at, 'UNDIPPED!', '#fdf6e6', 1.1); g.fallen(this, at); }
     if (this.powder) g.blast(at, 2.6);
   }
 }
@@ -242,7 +261,7 @@ export class Game {
   dye(v, k) { A.set(v[0], .3, v[1]); const c = { blue: [.03, .12, .75], green: [.02, .5, .28], red: [.62, .02, .02] }[k]; for (let i = 0; i < 12; i++) this.fx.smoke.add({ x: A.x + rnd(-1, 1), y: .3, z: A.z + rnd(-1, 1), vx: rnd(-1.6, 1.6), vy: rnd(2, 5.5), vz: rnd(-1.6, 1.6), g: 9, s0: .16, s1: .4, life: rnd(.6, 1.1), k: 1, r: c[0], gr: c[1], b: c[2], a: .95 }); this.audio.splash(A, 3); }
   deflected(pt) { this.fx.star(pt, .35, .08); if (this.time - (this.defT || -9) > 5) { this.defT = this.time; this.ui.pop(pt, 'BOOMERANG!', '#8fc0ff', 1.3); } }
   // an explosion that carries to its neighbours a beat later, so a chain reads as a chain
-  blast(at, r, safe) { this.fx.flash(at, r * 1.5, 1, .45, .08, .35); this.fx.ring(at, r * 1.2, .35); this.fx.burst(at, 26, 6, .045); this.fx.puff(at, 5, 1.2, 1); this.audio.boom(at); this.shake(.4); if (!safe && at.distanceTo(this.player.head) < 1.7) this.hurt(1, at); this.soon.push({ t: .11, f: () => { let n = 0; for (const c of [...this.cs]) { if (c.dead) continue; const q = c.core(); A.copy(q.d.c).applyMatrix4(q.o.matrixWorld); if (A.distanceTo(at) > r + c.s.radius * .5) continue; const pt = A.clone(); c.damage(q, 9, pt, pt.clone().sub(at).normalize(), 'blast'); n += c.dead; } if (n > 1) this.ui.pop(at, n + ' IN ONE!', '#ffc04a', 1.5); } }); }
+  blast(at, r, safe) { this.fx.flash(at, r * 1.5, 1, .45, .08, .35); this.fx.ring(at, r * 1.2, .35); this.fx.burst(at, 26, 6, .045); this.fx.puff(at, 5, 1.2, 1); this.audio.boom(at); this.shake(.4); if (!safe && at.distanceTo(this.player.head) < 1.7) this.hurt(1, at); this.soon.push({ t: .11, f: () => { let n = 0; for (const c of [...this.cs]) { if (c.dead) continue; const q = c.core(); A.copy(q.d.c).applyMatrix4(q.o.matrixWorld); if (A.distanceTo(at) > r + c.s.radius * .5) continue; const pt = A.clone(); c.damage(q, 9, pt, pt.clone().sub(at).normalize(), 'blast', 2); n += c.dead; } if (n > 1) this.ui.pop(at, n + ' IN ONE!', '#ffc04a', 1.5); } }); }
   // some places do not let a pot stay broken
   fallen(c, at) { if (this.level.rekindle && !c.s.boss && !c.o.reborn && !c.powder && ['crab', 'hound', 'bull'].includes(c.kind) && this.state === 'play') this.hearts.push({ p: at.clone().setY(Math.max(.7, at.y)), r: .2, t: 0, life: 4.2, kind: c.kind }); }
   bossHp() { const c = this.cs.find((c) => c.s.boss && !c.dead && c.kind !== 'grip'); return c ? (c.left ? c.left() : clamp(c.r.parts[0].hp / c.s.hp, 0, 1)) : -1; }
@@ -267,8 +286,8 @@ export class Game {
   // guns: 0 pistol, 1 blunderbuss, 2 kettle, 3 jar cannon
   fire(o, d, gun) {
     if (this.state === 'play') this.shots++; const shot = { hit: false }, fev = this.fever > 0, hot = (1 + this.bonus.n('hot') * .3) * (fev ? 2 : 1), sp = [150, 120, 150, 48][gun], aim = this.assist(o, d, sp), side = gun !== 1 && this.bonus.on('fan') ? [0, -.075, .075] : [0];
-    if (gun === 1) { for (let i = 0; i < 10; i++) { const e = d.clone(); e.x += (Math.random() - .5) * .15; e.y += (Math.random() - .5) * .13; e.z += (Math.random() - .5) * .15; this.bolts.push({ p: o.clone(), d: e.normalize(), sp: sp * rnd(.85, 1), dmg: 1.35 * hot, src: 'pellet', t: 0, r: .015, pad: .05, shot, life: .18 }); } return; }
-    for (const a of side) { const e = aim.clone().applyAxisAngle(UP, a); if (gun === 2) { e.x += rnd(-.012, .012); e.y += rnd(-.012, .012); e.normalize(); } this.bolts.push({ p: o.clone(), d: e, sp, dmg: [2, 0, 1.15, 5][gun] * hot, t: 0, r: gun === 3 ? .075 : fev ? .036 : .02, pad: gun === 3 ? .16 : fev ? .13 : .06, shot, boom: gun === 3 }); }
+    if (gun === 1) { for (let i = 0; i < 10; i++) { const e = d.clone(); e.x += (Math.random() - .5) * .15; e.y += (Math.random() - .5) * .13; e.z += (Math.random() - .5) * .15; this.bolts.push({ p: o.clone(), d: e.normalize(), sp: sp * rnd(.85, 1), dmg: 1.35 * hot, src: 'pellet', t: 0, r: .015, pad: .05, shot, life: .18, pw: .45, gun }); } return; }
+    for (const a of side) { const e = aim.clone().applyAxisAngle(UP, a); if (gun === 2) { e.x += rnd(-.012, .012); e.y += rnd(-.012, .012); e.normalize(); } this.bolts.push({ p: o.clone(), d: e, sp, dmg: [2.5, 0, 1.15, 5][gun] * hot, t: 0, r: gun === 3 ? .075 : fev ? .036 : .02, pad: gun === 3 ? .16 : fev ? .13 : .06, shot, boom: gun === 3, pw: [1, 0, .4, 2.2][gun] * (fev ? 1.3 : 1), gun }); }
   }
   gob(from, dur, dmg, side = 0) { const h = this.player.head, boss = this.cs.find((c) => c.s.boss && !c.dead && c.kind !== 'grip'), f = boss ? 1 - this.bossHp() : 0; let violet = false; if (boss && this.diff > .9 && f > (this.diff > 1.1 ? .22 : .4)) { this.gobN = (this.gobN || 0) + 1; violet = this.gobN % (this.diff > 1.1 && f > .5 ? 2 : 3) === 0; if (violet && !this.vioTold) { this.vioTold = 1; this.ui.pop(new THREE.Vector3(h.x, h.y + .25, h.z - 2), 'VIOLET: STEP ASIDE', '#d9b8ff', 2.4); } }
     if (violet) { side = 0; dur *= 1.15; } const to = A.set(h.x + side * .35, h.y - .12, h.z), v = to.clone().sub(from).divideScalar(dur); v.y += .5 * 5.2 * dur; this.gobs.push({ p: from.clone(), v, t: 0, dur, r: violet ? .19 : .13 * (dmg > 1 ? 1.5 : 1.15), dmg: 1, violet }); this.fx.flash(from, .9); }
@@ -305,13 +324,13 @@ export class Game {
     // bolts
     this.bolts = this.bolts.filter((b) => {
       const len = b.sp * dt; let hit = null, best = len; for (const c of this.cs) { const h = c.hit(b.p, b.d, best, b.pad); if (h) { hit = h; best = h.t; } }
-      let gi = -1; this.gobs.forEach((q, i) => { if (q.back || q.violet) return; A.copy(q.p).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(q.p) < q.r + .14) { gi = i; best = t; hit = null; } });
+      let gi = -1; this.gobs.forEach((q, i) => { if (q.back || q.violet) return; A.copy(q.p).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(q.p) < q.r + (b.gun === 0 ? .155 : .14)) { gi = i; best = t; hit = null; } });
       let hi = -1; this.hearts.forEach((q, i) => { A.copy(q.p).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(q.p) < q.r + .13) { hi = i; best = t; hit = null; gi = -1; } });
       for (const r of this.rings) { if (r.broke || r.r < .8) continue; A.copy(r.f).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(r.f) < .5) { r.broke = true; this.fx.burst(r.f, 26, 4.5); this.fx.flash(r.f, 1.6); this.fx.ring(r.f, 1.6); this.audio.shatter(r.f, 1.6); this.score(120, r.f); this.bonus.gain(.2); this.ui.pop(r.f.clone().setY(.9), 'WAVE BROKEN!', '#ffc04a', 1.1); if (!b.shot.hit) { b.shot.hit = true; this.hits++; } return false; } }
       const jar = this.bonus.struck(b.p, b.d, best); if (jar) { if (!b.shot.hit) { b.shot.hit = true; this.hits++; } this.bonus.take(jar.j); return false; }
       if (hi >= 0) { const q = this.hearts.splice(hi, 1)[0]; this.fx.burst(q.p, 16, 3.4); this.fx.puff(q.p, 3, .6, 1); this.audio.hit(q.p, 6); if (!b.shot.hit) { b.shot.hit = true; this.hits++; } this.score(60, q.p); return false; }
-      if (gi >= 0) { this.swat(this.gobs[gi]); if (!b.shot.hit) { b.shot.hit = true; this.hits++; this.bonus.gain(.06); } return false; }
-      if (hit) { const pt = B.copy(b.p).addScaledVector(b.d, hit.t).clone(); if (!b.shot.hit) { b.shot.hit = true; if (this.state === 'play') this.hits++; this.bonus.gain(.06); this.ui.hitmark?.(); } this.fx.flash(pt, .42); this.fx.star(pt, .3); this.fx.burst(pt, 3, 2.4, .016); hit.c.damage(hit.q, b.dmg, pt, b.d, b.src); if (b.boom) this.blast(pt, 3, true); return false; }
+      if (gi >= 0) { this.swat(this.gobs[gi]); if (!b.shot.hit) { b.shot.hit = true; this.hits++; this.bonus.gain(b.gun === 0 ? .075 : .06); } return false; }
+      if (hit) { const pt = B.copy(b.p).addScaledVector(b.d, hit.t).clone(); if (!b.shot.hit) { b.shot.hit = true; if (this.state === 'play') this.hits++; this.bonus.gain(b.gun === 0 ? .075 : .06); this.ui.hitmark?.(); } this.fx.impact(pt, b.d, b.pw || 1, b.src || 'bolt'); hit.c.damage(hit.q, b.dmg, pt, b.d, b.src, b.pw); if (b.boom) this.blast(pt, 3, true); return false; }
       b.p.addScaledVector(b.d, len); b.t += dt; if (b.p.y < .02 && b.p.x ** 2 + b.p.z ** 2 < STAGE.ground ** 2) { this.fx.flash(b.p, .3); this.fx.addSplat(b.p.x, b.p.z, .12); this.fx.burst(b.p.setY(.03), 3, 1.4, .012); if (b.boom) this.blast(b.p.clone(), 3, true); return false; } if (b.p.y < -.6) { this.fx.splash(b.p.x, b.p.z, .4); return false; } return b.t < (b.life || 1.6);
     });
     // gobs of glaze
