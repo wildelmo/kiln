@@ -72,7 +72,7 @@ BRAINS.colossus = {
     this.flexAx = A.copy(this.dg[0].ua).cross(Z.set(0, 0, 1)).normalize().clone(); this.plates = ['plateA', 'plateB', 'plateC'].map((n) => P[n]);
     const mk = () => pose([0, 0, 0], [0, -1, 0], [0, 0, 1], OPEN); this.H = copyPose(mk(), this.rest()); this.T = copyPose(mk(), this.H); this.snap = 3;
     this.lean = this.leanW = 0; this.twist = this.twistW = 0; this.nod = this.nodW = .42; this.turn = this.turnW = 0; this.dx = this.dxW = 0; this.dz = this.dzW = 0; this.stumpA = this.stumpW = 0;
-    this.fireK = .12; this.act = 0; this.ct = 0; this.fired = {}; this.k = 0; this.tough = 1; this.par = 0; this.hot = null; this.mark = null; this.still = true; this.open = 0; this.sq = 0; this.ember = this.ember0 = this.hp0;
+    this.kin = 0; this.fireK = .12; this.act = 0; this.ct = 0; this.fired = {}; this.k = 0; this.tough = 1; this.par = 0; this.hot = null; this.mark = null; this.still = true; this.open = 0; this.sq = 0; this.ember = this.ember0 = this.hp0;
     this.wS = v(); this.wE = v(); this.wW = v(); this.st = 'asleep'; shadows(g.fx.scene);
     STAGE.held = true; STAGE.rise = 0; STAGE.plate = 0; STAGE.ground = MAKER.ground; STAGE.asleep = false; g.pin = 0; g.warn = null;
   },
@@ -175,6 +175,7 @@ BRAINS.colossus = {
   wake(e, g, h) {
     this.cine = true; const t = this.ct; this.fireK = lerp(.12, 1, ss(.2, 1.6, t)); this.nodW = lerp(.30, .12, ss(.4, 2.4, t)); this.turnW = 0; this.snap = 5;
     if (this.at('rumble', .1)) { g.audio.growl(ear(g, this.maw(A)), 3); g.shake(.7); cue('wake', this.p); }
+    this.kin = ss(.5, 2.0, t); if (this.at('kindle', .5)) { const at = this.maw(v()); g.fx.flash(at, 40, 1, .7, .3, .8); g.fx.burst(at, 30, 10, .3, 6); g.audio.boom(ear(g, at, 9)); } // the statue was cold: now the fire takes in his head and behind the sherds of his chest
     const up = pose([-21, 34, -20], [.2, .9, .4], [.6, -.5, .62], OPEN), down = pose([-17, 2.4, -11], [.38, 0, .925], [0, -1, 0], [.3, .1, .1, .1, .16, .22]);
     if (t < 3.3) mixPose(this.T, this.rest(), up, ss(1.0, 3.1, t)); else { mixPose(this.T, up, down, Math.min(1, ((t - 3.3) / .42) ** 2)); this.snap = 30; }
     this.leanW = lerp(0, .14, ss(2.6, 4.6, t)); this.twistW = lerp(0, .12, ss(2.6, 4.6, t));
@@ -199,7 +200,7 @@ BRAINS.colossus = {
   },
   // the open hand comes across the whole plate at the height of your head
   sweep(e, g, h) {
-    const t = this.ct, P = g.player, T0 = 1.6, T1 = 2.7, dir = this.pass === 2 ? -1 : 1, yb = P.tall + 2.0, th = (k) => lerp(-.95, .85, k) * dir;
+    const t = this.ct, P = g.player, T0 = 1.6, T1 = 2.7, dir = this.pass === 2 ? -1 : 1, yb = P.tall + 3.05, th = (k) => lerp(-.95, .85, k) * dir;
     const at = (k, o) => { const a = th(k); o.w.set(-8 + Math.sin(a) * 34, yb, -36 + Math.cos(a) * 34); basis(o.q, A.set(Math.sin(a * .8), 0, Math.cos(a * .8)), DOWN); o.e.set(...ELBOW_LOW).normalize(); for (let i = 0; i < 6; i++) o.c[i] = FLAT[i]; return o; };
     this.leanW = .16; this.twistW = .14 * dir; this.nodW = .34;
     if (t < T0) { // draw back, hand raised so that you can read it
@@ -220,7 +221,8 @@ BRAINS.colossus = {
   // the edge of the hand comes down on one half of the plate
   chop(e, g, h) {
     const t = this.ct, s = this.side, T0 = 1.75, T1 = .44; if (this.at('fix', 0)) this.fix(g, T0 + T1 + .2);
-    const x = this.cx + s * 2.2, hi = pose([x + s * 3, 34, -19], [0, .62, .78], [1, 0, 0], EDGE), lo = pose([x, 5.4, -4.4], [0, -.02, 1], [1, 0, 0], EDGE); this.leanW = .2; this.twistW = .16; this.nodW = .36;
+    const x = this.cx + s * (s > 0 ? 1.85 : 2.2), hi = pose( // the back of his hand is flatter than the palm: measured on the model, both sides now land on the spot you stood on
+      [x + s * 3, 34, -19], [0, .62, .78], [1, 0, 0], EDGE), lo = pose([x, 5.4, -4.4], [0, -.02, 1], [1, 0, 0], EDGE); this.leanW = .2; this.twistW = .16; this.nodW = .36;
     if (t < T0) {
       mixPose(this.T, READY, hi, ss(0, T0 * .7, t)); this.snap = 5; this.wind = Math.max(.001, t / T0); if (this.at('arm', .15)) { this.arm(14); g.audio.windup(h, T0, 70); g.audio.growl(ear(g, this.maw(A)), 2.2); }
       if (this.at('warn', T0 - 1.15)) this.shout(g, 'side', s, 1.15 + T1); this.mark = { x, z: 0, hx: 2.05, hz: 8.4, a: .7 * ss(T0 - 1.3, T0, t), k: 6 };
@@ -291,7 +293,7 @@ BRAINS.colossus = {
   stab(e, g, h) {
     const t = this.ct, T0 = 1.5, T1 = .3; this.cageBody(); copyPose(this.T, CAGE); this.snap = 6;
     if (this.at('pick', 0)) { const L = this.dg[0].alive ? this.dg[0] : null, R = [3, 2, 4, 1].map((i) => this.dg[i]).find((d) => d.alive) || null, d = this.want ? (this.want < 0 ? L : R) : Math.random() < .5 ? L || R : R || L; if (!d) { this.to(this.want ? 'hold' : 'spew'); return; } this.sd = d; this.side = d.i === 0 ? -1 : 1; this.fix(g, T0 + T1 + .2); this.arm(11, { dg: d }); g.audio.windup(h, T0, 90); }
-    const d = this.sd, s = this.side, to = STAB[d.i], x = this.cx + s * (d.r + .26), z = PLAYER_Z - .2; if (!d.alive) { this.to('hold'); return; } this.repin(e, d);
+    const d = this.sd, s = this.side, to = STAB[d.i], x = this.cx + s * (d.r - .2), z = PLAYER_Z - .2; if (!d.alive) { this.to('hold'); return; } this.repin(e, d);
     // bring the knuckle to where the digit can reach: over the mark, a little way back toward where it came from
     const back = A.set(to.x - x, 0, to.z - z).clampLength(0, 3.2), R = B.copy(d.root).applyQuaternion(CAGE.q).add(CAGE.w), go = t < T0 ? ss(.1, T0 * .9, t) : t < T0 + T1 + .5 ? 1 : 1 - ss(T0 + T1 + .5, T0 + T1 + 1.5, t);
     this.T.w.x += (x + back.x - R.x) * go; this.T.w.z += (z + back.z - R.z) * go; this.T.w.y = lerp(CAGE.w.y, LOW, go);
@@ -352,7 +354,7 @@ BRAINS.colossus = {
     const t = this.ct, s = this.side, T0 = 1.6, T1 = 1.3, fly = .8; this.palmBody(); this.nodW = t < T0 ? lerp(.16, -.2, ss(0, T0 * .6, t)) : .42; this.fireK = t < T0 ? lerp(1.5, 2.6, t / T0) : 2.2;
     if (this.at('w', .05)) { this.fix(g, T0 + T1 + fly + .2); g.audio.windup(ear(g, this.maw(A)), T0, 120); this.arm(13, { fire: 1 }); } const x = this.cx + s * 2.05; if (this.at('warn', T0 - 1.1)) this.shout(g, 'side', s, 1.1 + fly); this.wind = t < T0 ? Math.max(.001, t / T0) : 0;
     this.mark = t > T0 - 1.2 && t < T0 + T1 + fly ? { x, z: 0, hx: 1.95, hz: 8.4, a: t < T0 + fly ? .55 * ss(T0 - 1.2, T0 + fly, t) : .9, k: 6, col: MELT } : null;
-    if (t >= T0 && t < T0 + T1) { this.hot = null; const from = this.maw(v()), n = Math.round(e * 150 + Math.random() - .5); for (let i = 0; i < n; i++) { A.set(x + rnd(-1.7, 1.7), 0, rnd(-7, 7.5)).sub(from).divideScalar(fly); A.y += .5 * 9.8 * fly; g.fx.drip(B.copy(from).set(from.x + rnd(-.8, .8), from.y + rnd(-.8, .8), from.z), A, rnd(.1, .26)); } if (this.at('roar', 0)) { g.audio.growl(ear(g, from), 2.6); cue('pour', from, s); } }
+    if (t >= T0 && t < T0 + T1) { this.hot = null; const from = this.maw(v()), n = Math.round(e * 150 + Math.random() - .5); for (let i = 0; i < n; i++) { A.set(x + rnd(-1.7, 1.7), 0, rnd(-7, 7.5)).sub(from).divideScalar(fly); A.y += .5 * 9.8 * fly; g.fx.drip(B.copy(from).set(from.x + rnd(-.8, .8), from.y + rnd(-.8, .8), from.z), A, rnd(.06, .15)); } if (this.at('roar', 0)) { g.audio.growl(ear(g, from), 2.6); cue('pour', from, s); } }
     if (t > T0 + fly && t < T0 + T1 + fly) { if (!this.fired.hit && this.struck(g, h, 'side', s)) { this.fired.hit = 1; g.hurt(1, h); g.fx.flash(h, 2.5, 1, .5, .15, .3); } if (Math.random() < e * 12) { g.fx.puff(A.set(x + rnd(-1.5, 1.5), .3, rnd(-4, 6)), 1, 1.6, 1); g.shake(.2); } }
     if (this.at('end', T0 + T1 + fly)) { if (!this.fired.hit && g.state === 'play') g.dodged(); g.warn = null; } if (t > T0 + T1 + fly + .5) { this.mark = null; this.to('stare'); }
   },
@@ -372,6 +374,7 @@ BRAINS.colossus = {
   seam(q) { const o = { fire: 0, head: 0, shellA: 0, shellB: 0, torso: .25, heart: .25, plateA: .3, plateB: .3, plateC: .35, hips: .5, armL: .4, armR: .4, foreR: .55, handR: .7 }[q.d.name] ?? .8, k = this.stone - o * 4; return k < 0 ? (q.d.name === 'fire' ? 1 : 0) : k < 1.2 ? k / 1.2 : Math.max(0, 1 - (k - 1.2) / 1.6); },
   set(e, g) {
     this.cine = true; const t = this.ct; this.stone = t; if (t < 5.2) { this.snap = 1.2; copyPose(this.T, PALM); this.leanW = .44; this.dzW = 2; this.dxW = 0; this.nodW = .22; this.turnW = 0; this.stumpW = 0; if (Math.random() < e * 5) g.shake(.15); }
+    this.kin = 1 - ss(3.6, 5.1, t); // the fire shrinks into itself
     if (this.at('cold', 5.2)) { this.frozen = true; this.leanW = this.lean; this.dzW = this.dz; this.dxW = this.dx; this.nodW = this.nod; this.turnW = this.turn; copyPose(this.T, this.H); this.r.skin = 3; for (const q of this.r.parts) q.dmg = 0; const f = this.B.fire; if (f.alive) { g.fx.puff(this.maw(v()), 14, 6, 1); this.r.remove(f); } g.audio.sting('drop'); }
     if (this.at('done', 8.5)) { this.still = true; STAGE.far?.('bossdead'); }
   },
@@ -389,6 +392,7 @@ BRAINS.colossus = {
     const qA = basis(Q1, C.copy(E).sub(S), pole), qF = basis(Q2, C.copy(W).sub(E), pole); b.armR.o.quaternion.copy(qT).invert().multiply(qA); b.foreR.o.quaternion.copy(qA).invert().multiply(qF); b.handR.o.quaternion.copy(qF).invert().multiply(H.q);
     for (const g of this.dg) this.digit(g, H, W);
     b.head.o.rotation.set(this.nod + Math.sin(t * .6) * .015 * live, this.turn + Math.sin(t * .37) * .02 * live, stag * .1, 'YXZ');
+    const kf = Math.max(.001, this.kin); b.fire.o.scale.setScalar(kf); b.heart.o.scale.setScalar(kf); // his fire: out while he sleeps, kindled as he wakes, out for good when he sets
     b.armL.o.rotation.set(-.15 - this.stumpA * .9 + Math.sin(t * .8) * .03 * live, 0, .1 + this.stumpA * .5);
     this.shade();
   },
@@ -417,8 +421,8 @@ BRAINS.colossus = {
   },
   // after a fall in his hand you start again in his hand, not at the foot of the tower
   resume(g, from) {
-    for (const q of this.plates) this.r.remove(q); this.act = 2; STAGE.plate = 4; STAGE.ground = 8.2; STAGE.rise = MAKER.keep || 0; this.fireK = 1; this.nod = this.nodW = .3; this.lean = this.leanW = .3; this.twist = this.twistW = .2;
-    if (from === 'palm') { for (const i of MAKER.broken || [1, 2, 3]) { const d = this.dg[i]; d.alive = false; this.r.remove(d.b); d.a.dmg = 1; d.hole = .6; } for (const d of this.dg) if (d.alive) d.hole = .6; this.ember = this.ember0 * .42; STAGE.rise = LIFT + .75; this.act = 4; this.palmBody(); this.dz = this.dzW; this.dx = this.dxW; this.lean = this.leanW; copyPose(this.H, PALM); g.ckpt = 'palm'; this.to('split'); return; }
+    for (const q of this.plates) this.r.remove(q); this.act = 2; STAGE.plate = 4; STAGE.ground = 8.2; STAGE.rise = MAKER.keep || 0; this.kin = 1; this.fireK = 1; this.nod = this.nodW = .3; this.lean = this.leanW = .3; this.twist = this.twistW = .2;
+    if (from === 'palm') { for (const i of MAKER.broken || [1, 2, 3]) { const d = this.dg[i]; d.alive = false; this.r.remove(d.b); d.a.dmg = 1; d.hole = .6; } for (const d of this.dg) if (d.alive) d.hole = .6; this.ember = this.ember0 * .34; STAGE.rise = LIFT + .75; this.act = 4; this.palmBody(); this.dz = this.dzW; this.dx = this.dxW; this.lean = this.leanW; copyPose(this.H, PALM); g.ckpt = 'palm'; this.to('split'); return; }
     this.ember = this.ember0 * .7; copyPose(this.T, HOVER); copyPose(this.H, HOVER); this.to('grab'); this.ct = 2.9; this.fired = { roar: 1 }; this.rise0 = STAGE.rise;
   },
 };
