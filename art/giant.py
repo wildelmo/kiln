@@ -106,7 +106,6 @@ for s in (-1, 1):
     up = lathe('up', UP, 28, smooth_n=28, wob=wob); up.data.materials.append(ma); uv_mul(up, 'paint', 1, 1 / 1.6)
     c = blob('c', .13, 2, .4, 7., 20 + s, loc=(s * .34, -.22, -.34)); c.data.materials.append(m_brk); boolean(up, c)
     cap = lathe('cap', CAP, 26, smooth_n=16, wob=wob); cap.data.materials.append(m_arm if s < 0 else m_iron); uv_mul(cap, 'paint', 1, 1 / .9); move(cap, (0, 0, .10))
-    c = blob('c', .15, 2, .4, 6., 31 + s, loc=(s * .40, -.2, .10)); c.data.materials.append(m_brk); boolean(cap, c)
     arm = join([up, cap, ember(.27, 40 + s)], 'arm')
     attrs(arm, glaze=lambda p, n: (p.z + .76) / .04, soot=lambda p, n: max(0., 1 - abs(p.z - .02) / .10) * .8); C.part('arm' + n, arm)
     fo = lathe('fo', FO, 28, smooth_n=28, wob=wob); fo.data.materials.append(mf); uv_mul(fo, 'paint', 1, 1 / 1.6)

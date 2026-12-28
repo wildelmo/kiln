@@ -20,6 +20,7 @@
 12 plate.py
 13 hands.py --final
 14 gear.py --final
+24 giant.py --final
 15 ship
 16 lob.py
 17 ship
