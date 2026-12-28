@@ -285,19 +285,22 @@ def plate(px=2048, R=8.2, seed=7):
 
 
 def seams(px=2048, R=8.2, seed=3, n=2, width=.075):
-    """Kintsugi: where the plate once broke. Long fractures from a blow near the rim, a branch or two, drawn as a mask 0..1."""
+    """Kintsugi: where the plate once broke. Each blow landed off centre and sent fractures out to the rim: nearly straight runs
+    that kink where the body gave, with a branch or two that dies out. Drawn as a mask 0..1."""
     s = px / (2 * R); S = Sheet(px, px, s, lambda x, y: ((x + R) * s, (R - y) * s), seed); Rn = random.Random(seed)
-    def run(p, ang, w, depth):
-        pts = [p]; L = 0.; turn = 0.
-        while math.hypot(*p) < R * 1.02 and L < R * (2.6 if depth == 0 else .9):
-            turn = turn * .7 + Rn.gauss(0, .10); ang += turn; st = Rn.uniform(.3, .7); p = (p[0] + math.cos(ang) * st, p[1] + math.sin(ang) * st); pts.append(p); L += st
-            if depth < 1 and Rn.random() < .10 and L > 2.: run(p, ang + Rn.choice((-1, 1)) * Rn.uniform(.6, 1.0), w * .6, depth + 1)
+    def run(p, ang, w, depth, max_l):
+        pts = [p]; L = 0.
+        while math.hypot(*p) < R * 1.02 and L < max_l:
+            if Rn.random() < .15: ang += Rn.choice((-1, 1)) * Rn.uniform(.22, .65)                    # a kink
+            ang += Rn.gauss(0, .035); st = Rn.uniform(.25, .6); p = (p[0] + math.cos(ang) * st, p[1] + math.sin(ang) * st); pts.append(p); L += st
+            if depth < 2 and Rn.random() < .08 and L > 1.2: run(p, ang + Rn.choice((-1, 1)) * Rn.uniform(.5, 1.1), w * .55, depth + 1, Rn.uniform(.8, 2.6))
         q = []
         for a, b in zip(pts, pts[1:]):
-            for t in np.linspace(0, 1, 5, endpoint=False): q.append((a[0] + (b[0] - a[0]) * t + Rn.gauss(0, .006), a[1] + (b[1] - a[1]) * t + Rn.gauss(0, .006)))
+            for t in np.linspace(0, 1, 5, endpoint=False): q.append((a[0] + (b[0] - a[0]) * t + Rn.gauss(0, .009), a[1] + (b[1] - a[1]) * t + Rn.gauss(0, .009)))
         S.stroke(q, w, ends=(.0, .3 if depth else .0))
     for k in range(n):
-        a0 = (1.9 + k * 2.6 + Rn.uniform(-.3, .3)); p = (math.cos(a0) * R * .99, math.sin(a0) * R * .99); run(p, a0 + math.pi + Rn.uniform(-.45, .45), width * Rn.uniform(.85, 1.2), 0)
+        a0 = 2.2 + k * 2.9 + Rn.uniform(-.3, .3); r0 = R * Rn.uniform(.45, .62); c = (math.cos(a0) * r0, math.sin(a0) * r0); base = Rn.uniform(0, math.tau)
+        for j in range(3): run(c, base + j * math.tau / 3 + Rn.uniform(-.4, .4), width * Rn.uniform(.8, 1.15), 0, R * 2.2)
     def arr(c): return np.ndarray((px, c.get_stride()), np.uint8, c.get_data())[:, :px].astype(np.float32) / 255
     return arr(S.line)
 

@@ -16,7 +16,7 @@ m_bore = mats.simple('bore', U, base=(.02, .015, .012), rough=.95, grime=.2, wea
 m_ember = mats.lava('g_ember', U, crust=.95, scale=.03, gain=.8)
 m_brk = mats.ceramic('g_break', U, body=(.60, .52, .44), glaze_attr=None, glazed=0., rings=0., grime=.3, hot_attr=None, skin=0., speck=1., scale=K)
 def porcelain(name, img, glaze=(.80, .81, .78), **kw):
-    a = dict(body=(.58, .50, .42), glaze=glaze, paint=img, glaze_attr=None, glazed=1., hot_attr=None, rings=0., scale=K, craze=40., craze_cover=.15, craze_stain=.8, craze_w=.04, grime=.65, wear=.7, gold_attr='gold', skin=0., crack=5., paint_k=(5.6, 4.1, 1.6)); a.update(kw)
+    a = dict(body=(.58, .50, .42), glaze=glaze, paint=img, glaze_attr=None, glazed=1., hot_attr=None, rings=0., scale=K, craze=75., craze_cover=.30, craze_stain=.7, craze_w=.03, grime=.65, wear=.7, gold_attr='gold', skin=0., crack=5., paint_k=(5.6, 4.1, 1.6)); a.update(kw)
     return mats.ceramic(name, U, **a)
 def along(o): xf(o, rot=(-math.pi / 2, 0, 0)); apply_xf(o); return o            # a turned form stood on end -> lying along the barrel, top to the muzzle
 def ring(r, z, h, n=28, w=.0022): o = lathe('ring', [(r - .0008, z - h / 2), (r + w * .8, z - h * .42), (r + w, z), (r + w * .8, z + h * .42), (r - .0008, z + h / 2)], n); o.data.materials.append(m_brass); return o
@@ -56,8 +56,11 @@ def pistol():
               32, smooth_n=44, uv_scale=1 / Lb); b.data.materials.append(porcelain('pistol_b', img, crack_seed=2.)); b.data.materials.append(m_bore)
     for p in b.data.polygons:
         if all(math.hypot(b.data.vertices[v].co.x, b.data.vertices[v].co.y) < .0228 and b.data.vertices[v].co.z > .11 for v in p.vertices): p.material_index = 1
-    parts = [b, ring(.0318, -.012, .012), ring(.0322, .050, .008), ring(.0270, .172, .006), ball(.0045, (0, .0345, .184), m_brass)]
+    parts = [b, ring(.0318, -.012, .012), ring(.0322, .050, .008), ring(.0270, .172, .006), ball(.0045, (0, .0345, .184), m_brass), ring(.0205, -.0395, .007, 24, .003)]
     for o in parts: along(o); move(o, (0, 0, .012))
+    parts.append(ball(.0125, (0, -.0495, .012), m_brass, scale=(1, .5, 1)))                       # the breech, as the hand that holds it sees it: a gilt boss in a collar,
+    parts.append(ball(.0042, (0, -.056, .012), m_brass))                                          # a bead at its centre,
+    for sx in (-1, 1): parts.append(ball(.0038, (sx * .0062, -.020, .0455), m_brass, scale=(.7, 1.6, 1.2)))   # and the two ears of the back sight
     paint(b, 'gold', lambda p, n: 1. if math.sin(math.atan2(p.x, p.z) * 2 + 1) > .2 else 0.)
     for sx in (-1, 1):                                                                           # lock plates; the right one carries a pan with a live coal
         pl = lathe('lock', [(.015, 0), (.015, .004), (.011, .0065), (.004, .0075), (0, .0075)], 14); xf(pl, rot=(0, sx * math.pi / 2, 0)); apply_xf(pl); move(pl, (sx * .031, -.004, .012)); pl.data.materials.append(m_brass); parts.append(pl)

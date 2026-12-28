@@ -10,14 +10,14 @@ m_in = mats.ceramic('cup_in', U, body=(.10, .075, .06), glaze_attr=None, glazed=
 m_brk = mats.ceramic('cup_break', U, body=(.56, .43, .32), glaze_attr=None, glazed=0., rings=0., grime=.25, hot_attr='hot', skin=0., speck=1.)
 m_lava = mats.lava('cup_lava', U, crust=.7, scale=.30); m_ember = mats.lava('cup_ember', U, crust=1.05, scale=.17, gain=.75)
 
-SEG = 48; h = tooth_row(SEG, 18, .06, .13, 6)
-rim = [h[i] * min(1., max(0., math.cos((i / SEG) * TAU) + .35) * 2.) for i in range(SEG)]        # teeth across the front, a plain lip behind
+SEG = 48; rim = tooth_row(SEG, 13, .0, .030, 6)                                               # the lip is chipped all the way round; the fangs stand on it across the front
 wob = lambda a, z: 1 + .025 * math.sin(a * 2 + .6) + .012 * math.sin(a * 3 + z * 9)
 body = shell('body', [(0, -.185), (.10, -.19), (.115, -.165), (.13, -.15), (.21, -.06), (.262, .08), (.28, .22), (.287, .30)], [(.262, .30), (.255, .22), (.238, .09), (.19, -.04), (.11, -.115), (0, -.13)], SEG, m_out, m_in, m_brk, rim, wob, smooth_n=(18, 12))
 bite = blob('c', .10, 3, .4, 8., 4, loc=(-.24, -.12, .30), scale=(1, 1, 1.2)); bite.data.materials.append(m_brk); boolean(body, bite)
 core = lathe('core', catmull([(.19, -.03), (.12, -.075), (.0, -.09)], 5), 20); core.data.materials.append(m_lava)
 hd = tube('handle', [(0, .255, .20, .028), (0, .40, .235, .034), (0, .475, .10, .035), (0, .41, -.03, .031), (0, .245, -.055, .027)], seg=12, sub=18, flat=1.35, shape=strap); hd.data.materials.append(m_out)
-body = join([body, core, hd], 'body')
+fangs = fang_row('fangs', .287, .262, .296, (m_out, m_in, m_brk), 7, 1, 25, (.06, .17), .14, wob, arc=(-1.95, 1.95), miss=.16)
+body = join([body, core, hd, fangs], 'body')
 paint(body, 'gold', lambda p, n: 1.); paint(body, 'glaze', lambda p, n: (p.z + .135) / .03); paint(body, 'soot', lambda p, n: max(0., min(1., (p.z - .20) / .08)) * .7 * (math.hypot(p.x, p.y) < .3))
 paint(body, 'hot', lambda p, n: max(0., min(1., 1 - (p.z + .09) / .22)) ** 1.5 if math.hypot(p.x, p.y) < .262 and p.z > -.14 and n.z > -.5 else 0.)
 C.part('body', body)

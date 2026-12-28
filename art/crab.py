@@ -12,7 +12,7 @@ m_ember = mats.lava('crab_ember', U, crust=1.05, scale=.17, gain=.75)          #
 
 SEG = 64
 # ---- body: the lower half of the pot, its broken rim a row of fangs
-rim = tooth_row(SEG, 15, .05, .10, 4)
+rim = None                                                 # the rim broke clean; the fangs are its splinters (below)
 def wob(a, z):                                             # thrown by hand, slumped in the firing, knocked about since
     d = ((a - 4.3 + math.pi) % TAU - math.pi); dent = math.exp(-(d / .5) ** 2 - ((z + .08) / .16) ** 2)
     return 1 + .030 * math.sin(a * 2 + 1.3) + .014 * math.sin(a * 3 + z * 7) + .008 * math.sin(a * 7 + z * 11) - .075 * dent
@@ -26,14 +26,15 @@ for s in (-1, 1):
         c = blob('c', .12, 2, .3, 6., 5, loc=(.50, 0, -.02)); c.data.materials.append(m_brk); h.data.materials.append(m_brk); boolean(h, c)
     lugs.append(h)
 hole = blob('c', .085, 3, .4, 9., 31, loc=(math.sin(.85) * .33, -math.cos(.85) * .33, -.06), scale=(1.2, 1.2, .9)); hole.data.materials.append(m_brk); boolean(body, hole)   # a knock right through the wall: fire behind it
-body = join([body, core] + lugs, 'body')
+teeth = fang_row('fangs', .300, .276, .180, (m_out, m_in, m_brk), 4, 1, 30, (.05, .15), .30, wob)
+body = join([body, core, teeth] + lugs, 'body')
 paint(body, 'glaze', lambda p, n: (p.z - .035) / .10)
 paint(body, 'soot', lambda p, n: max(0., min(1., (p.z - .11) / .10)) * .8 * max(0., min(1., (.345 - math.hypot(p.x, p.y)) / .02)))
 paint(body, 'hot', lambda p, n: (max(0., min(1., 1 - (p.z - .0) / .13)) ** 1.6 if math.hypot(p.x, p.y) < .31 and (n.z > .2 or math.hypot(n.x, n.y) > 0 and (n.x * p.x + n.y * p.y) < 0) else 0.))
 C.part('body', body)
 
 # ---- lid: the upper half, hinged at the back, fangs pointing down; a piece is missing
-lrim = tooth_row(SEG, 13, .05, .10, 9)
+lrim = [0.] * SEG
 lid = shell('lid', [(.300, -.01), (.305, .02), (.285, .06), (.21, .112), (.11, .142), (.058, .158), (.050, .184), (.084, .208), (.078, .238), (.0, .255)][::-1],
             [(.0, .118), (.17, .092), (.262, .04), (.276, -.01)][::-1], SEG, m_out, m_in, m_brk, None, wob)
 bpy.data.objects.remove(lid, do_unlink=True)
@@ -43,7 +44,7 @@ def lid_mesh():
     a = lathe('li', pi, SEG, warp=lambda an, r, z, j, i: (r * wob(an, z), z - (lrim[i] if j == len(pi) - 1 else 0))); a.data.materials.append(m_in)
     b = lathe('lb', [pi[-1], po[0]], SEG, warp=lambda an, r, z, j, i: (r * wob(an, z), z - lrim[i])); b.data.materials.append(m_brk)
     c = lathe('lo', po, SEG, warp=lambda an, r, z, j, i: (r * wob(an, z), z - (lrim[i] if j == 0 else 0))); c.data.materials.append(m_out)
-    o = join([c, a, b], 'lid'); cleanup(o, 1e-4); return o
+    o = join([c, a, b], 'lid'); cleanup(o, 1e-4); return join([o, fang_row('lfangs', .300, .276, -.006, (m_out, m_in, m_brk), 9, -1, 28, (.05, .14), .12, wob)], 'lid')
 lid = lid_mesh()
 cut = blob('c', .13, 3, .35, 5., 11, loc=(-.17, -.17, .10), scale=(1, 1.2, .9)); cut.data.materials.append(m_brk); boolean(lid, cut)
 move(lid, (0, -.25, .02))                                     # the hinge is at the back of the rim
@@ -79,4 +80,5 @@ def preview(C):
     bpy.context.scene.camera.location = Vector((-1.6, -1.9, 1.5)); camera((-1.5, -1.8, 1.45), (0, 0, .35), 45)
     render(TMP + '/crab_b.png', 64)
 
-C.finish(SHIP, m_brk, preview=preview, ktx=True)
+if '--look' in sys.argv: C.B.neutral(); print('tris', sum(tris(o) for o in C.objs())); C.parts['lid'].rotation_euler = (-.55, 0, 0); studio(); frame(C.objs(), 16, 10, lens=50); render(TMP + '/crab_a.png', 24)
+else: C.finish(SHIP, m_brk, preview=preview, ktx=True)

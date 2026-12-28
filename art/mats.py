@@ -23,7 +23,8 @@ def finish(m, g, ch):
     g.set(b.inputs['Base Color'], ch['base']); g.set(b.inputs['Roughness'], ch['rough']); g.set(b.inputs['Metallic'], ch.get('metal', 0.))
     if 'normal' in ch: g.set(b.inputs['Normal'], ch['normal'])
     if 'emit' in ch:
-        g.set(b.inputs['Emission Color'], ch.get('emit_col', (1., .35, .05))); g.set(b.inputs['Emission Strength'], ch['emit'] * ch.get('emit_gain', 30.))
+        if 'emit_rgb' in ch: g.set(b.inputs['Emission Color'], ch['emit_rgb']); g.set(b.inputs['Emission Strength'], 1.3)
+        else: g.set(b.inputs['Emission Color'], ch.get('emit_col', (1., .35, .05))); g.set(b.inputs['Emission Strength'], ch['emit'] * ch.get('emit_gain', 30.))
     if 'coat' in ch:
         g.set(b.inputs['Coat Weight'], ch['coat']); g.set(b.inputs['Coat Roughness'], ch.get('coat_rough', .05))
     nt.links.new(b.outputs[0], out.inputs[0])
@@ -175,14 +176,26 @@ def ceramic(name, util=None, body=TERRA, glaze=CREAM, glaze_thin=None, glaze_dee
 
 
 def lava(name, util=None, crust=.45, scale=1.0, gain=1.0):
-    """Molten core: bright cracks between cooling plates."""
+    """Molten core. Not a net of even cells (that read as a giraffe's hide): open melt that runs in bright streams, rafts of dark clinker
+    drifting on it, big where they have cooled longest and shattered small along their hot edges. crust 0..1+ is how much of it has skinned over."""
     m, g = new_mat(name); P = g.vm('SCALE', g.coord('Object'), scale=1. / scale)
-    w = g.vm('ADD', P, g.vm('SCALE', g.noise(P, 4., 3, .6, out='Color'), scale=.25))
-    cell = g.voronoi(w, 9., 'DISTANCE_TO_EDGE'); n = g.noise(P, 18., 4, .6)
-    plate = g.ss(cell + (n - .5) * .12, .02, .14)            # 1 on cooled plates
-    heat = (1 - plate * (crust + .5 * n)).sat() * gain
+    w = g.vm('ADD', P, g.vm('SCALE', g.noise(P, 2.6, 3, .6, out='Color'), scale=.42))
+    big = g.noise(P, 2.1, 3, .55); n = g.noise(P, 18., 4, .6); f = g.noise(w, 6.5, 4, .62)
+    t = .80 - .50 * crust
+    raft = g.ss(big, t - .07, t + .07)                                                # 1 where clinker has formed
+    c1 = g.voronoi(w, 5.2, 'DISTANCE_TO_EDGE'); c2 = g.voronoi(w, 12.5, 'DISTANCE_TO_EDGE')
+    small = 1 - g.ss(big, t + .02, t + .22)                                           # rafts break up small near open melt
+    edge = g.m('MINIMUM', c1, g.lerp(small, 1., c2 * 2.3))
+    wide = .35 + 1.3 * g.ss(f, .35, .75)                                              # a crack is a hair here and a gash there
+    plate = g.ss(edge + (n - .5) * .05, .006 * wide, .05 * wide) * raft               # 1 on a cooled plate, 0 in a crack or in open melt
+    melt = (.56 + .46 * g.ss(f, .30, .72)) * (1 - .22 * raft)                         # streams of hotter and cooler melt; cracks in thick crust run a little cooler
+    under = .012 + .05 * n * n + .30 * (1 - g.ss(edge, 0., .16 * wide)) * (1 - g.ss(edge, 0., .16 * wide))   # clinker is black, and glows only beside a crack
+    heat = g.lerp(plate, melt, under).sat() * gain
     base = g.mix(plate, (.25, .05, .01), (.035, .028, .025))
-    ch = dict(base=base, rough=g.lerp(plate, .5, .9), metal=0., emit=heat, skin=0., normal=g.bump(plate * .004 * scale, 1., 1.), ao=g.m('ADD', 1., 0.), crack=g.m('ADD', 1., 0.), height=plate * .004)
+    ch = dict(base=base, rough=g.lerp(plate, .35, .9), metal=0., emit=heat, skin=0., normal=g.bump(plate * .004 * scale, 1., 1.), ao=g.m('ADD', 1., 0.), crack=g.m('ADD', 1., 0.), height=plate * .004)
+    # preview only: the game's own colour ramp, so a test render shows the fire as the headset will
+    c = g.mix(g.ss(heat, 0., .45), (.10, .008, .002), (1.5, .13, .008)); c = g.mix(g.ss(heat, .38, .75), c, (4.6, 1.15, .10)); c = g.mix(g.ss(heat, .75, 1.), c, (8., 4.6, 1.5))
+    ch['emit_rgb'] = c
     return finish(m, g, ch)
 
 
@@ -197,6 +210,26 @@ def simple(name, util=None, base=(.5, .5, .5), rough=.6, metal=0., bump_scale=40
     r = rough + dirt * .3 - edge * wear * .15 + (n2 - .5) * .15
     ch = dict(base=b, rough=r, metal=metal, normal=g.bump((n2 - .5) * bump_amt * scale, 1., 1.), ao=aw, crack=g.m('ADD', 1., 0.), height=(n2 - .5) * bump_amt, skin=0.)
     if emit is not None: ch['emit'] = g.m('ADD', emit, 0.)
+    return finish(m, g, ch)
+
+
+def leather(name, util=None, base=(.135, .075, .042), rough=.5, grain=75., grime=.6, wear=.7, scale=1.0, dark_attr=None):
+    """Tanned hide: pebbled grain broken by wrinkles, dirt dark in the furrows and creases, the high places rubbed pale and polished."""
+    m, g = new_mat(name); P = g.vm('SCALE', g.coord('Object'), scale=1. / scale)
+    n1 = g.noise(P, 4., 4, .6); n3 = g.noise(P, 26., 3, .65); aw, ao, ed = mesh_maps(g, util, scale)
+    Pw = g.vm('ADD', P, g.vm('SCALE', g.noise(P, 9., 2, .5, out='Color'), scale=.02))            # the grain follows the stretch of the hide
+    peb = g.ss(g.voronoi(Pw, grain, feature='DISTANCE_TO_EDGE'), .0, .22)                       # 0 in the furrows between pebbles
+    wr = (1 - g.ss((g.noise(P, 11., 2, .5) - .5).abs(), .0, .016)) * g.ss(n1, .35, .6)                    # a few long creases, where the hide folds
+    h = peb * .55 + (n3 - .5) * .5 - wr * 1.6
+    edge = g.ss(ed * (.5 + n1), .06, .28); scuff = g.ss(n1 * .55 + n3 * .45 + edge * .6, .52, .74) * wear
+    b = g.mix(n1, [c * .68 for c in base], [min(1, c * 1.28) for c in base])
+    b = g.mix(((1 - peb) * .28 + wr * .5).sat(), b, [c * .3 for c in base])
+    dirt = ((1 - ao) * 1.6 + (n1 - .5) * .4).sat() * grime; b = g.mix(dirt * .8, b, (.035, .028, .022))
+    b = g.mix(scuff * .5, b, [min(1, c * 2.2 + .07) for c in base])
+    r = rough + dirt * .3 - scuff * .2 + (1 - peb) * .15
+    if dark_attr: dk = g.attr(dark_attr); b = g.mix(dk * .72, b, [c * .36 for c in base]); r = r + dk * .1      # the side that grips: blackened
+    k = scale / grain * .12
+    ch = dict(base=b, rough=r, metal=0., normal=g.bump(h * k, 1., 1.), ao=aw, crack=g.m('ADD', 1., 0.), height=(peb - .5) * k, skin=0.)
     return finish(m, g, ch)
 
 

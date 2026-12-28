@@ -51,6 +51,30 @@ def tooth_row(seg, n, lo, hi, seed):
     return h
 
 
+def fang_row(name, r_out, r_in, z0, mats3, seed, sign=1, n_hint=26, long=(.05, .15), lean=.22, wob=None, arc=(0., TAU), miss=.14):
+    """Fangs standing on a broken rim: what is left of the wall above the break, each a long splinter with the glaze still on its face.
+    They are separate slivers, so they can be as thin and as many as teeth should be without the pot's own mesh paying for it.
+    sign +1 stands them up from z0, -1 hangs them down. lean: how far the tips tip inward, as a share of their length."""
+    R = random.Random(seed); bm = bmesh.new(); a = arc[0]; step = (arc[1] - arc[0]) / n_hint
+    while a < arc[1] - step * .4:
+        w = step * R.uniform(.55, 1.25)
+        if R.random() < miss: a += w * R.uniform(.6, 1.2); continue                                   # knocked out
+        H = R.uniform(*long) * (.55 + .45 * R.random()) * (w / step) ** .5; tw = R.uniform(-.25, .25) * w; rows = []
+        for t in (0., .34, .68, 1.):
+            wf = max(.07, (1 - t) ** .85); ac = a + w / 2 + tw * t; k = wob(ac, z0) if wob else 1.
+            ro = (r_out - lean * H * t ** 1.5) * k; ri = ro - (r_out - r_in) * (1 - .55 * t) * k; z = z0 + sign * H * t
+            rows.append([bm.verts.new((math.sin(ac + sd * w * .5 * wf) * rr, -math.cos(ac + sd * w * .5 * wf) * rr, z)) for rr, sd in ((ro, -1), (ro, 1), (ri, 1), (ri, -1))])
+        for j in range(3):
+            for q, mi in ((0, 0), (1, 2), (2, 1), (3, 2)):                                            # outer face, flank, inner face, flank
+                v = [rows[j][q], rows[j][(q + 1) % 4], rows[j + 1][(q + 1) % 4], rows[j + 1][q]]
+                f = bm.faces.new(v if sign > 0 else v[::-1]); f.material_index = mi; f.smooth = mi != 2
+        f = bm.faces.new(rows[3] if sign > 0 else rows[3][::-1]); f.material_index = 2
+        a += w
+    o = new_obj(name, bm)
+    for m in mats3: o.data.materials.append(m)
+    return o
+
+
 def shell(name, outer, inner, seg, m_out, m_in, m_break, rim=None, wob=None, smooth_n=(16, 12), rim_sign=1):
     """A thick-walled thrown vessel. outer runs up the outside to the rim, inner from the rim down the inside.
     rim: per-vertex heights that break the rim into fangs (the raw clay shows on the broken edge)."""

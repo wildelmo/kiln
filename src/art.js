@@ -161,12 +161,12 @@ const POT_FRAG = /* glsl */`
       // from vI.w: 1 solid blue glaze (bulletproof), 2 powder red, 3 raw white clay, 4 fired black, 5 quick green, 6 violet
       float sk=floor(vI.w+.5);
       if (sk>.5) { float l=dot(alb,vec3(.3,.5,.2)); vec3 t=alb;
-        if (sk<1.5) { t=vec3(.006,.035,.30)*(.55+l); rough=mix(rough,.07,skinM); }
-        else if (sk<2.5) t=vec3(.55,.035,.015)*(.4+1.2*l);
+        if (sk<1.5) { t=vec3(.007,.020,.15)*(.25+1.5*l); rough=mix(rough,.05,skinM); }             // dipped whole in cobalt: deep, wet, mirrors the sky; the ware under it still shows as light and dark
+        else if (sk<2.5) { float d=clamp(.62+.45*N.y+(1.-ao)*.7,0.,1.); t=mix(alb,vec3(.46,.040,.014)*(.5+.8*l),d); rough=mix(rough,.85,skinM*d); }   // dusted with red lead: thick where dust settles, thin on the flanks
         else if (sk<3.5) { t=vec3(.74,.68,.57)*(.6+.6*l); rough=mix(rough,.85,skinM); }
         else if (sk<4.5) t=vec3(.05,.04,.036)*(.5+l);
         else if (sk<5.5) t=vec3(.06,.36,.20)*(.45+1.1*l);
-        else if (sk<6.5) t=vec3(.28,.07,.55)*(.45+1.1*l);
+        else if (sk<6.5) { t=vec3(.15,.035,.30)*(.3+1.3*l); rough=mix(rough,.08,skinM); }             // aubergine glaze
         else t=vI.rgb*(.45+1.1*l);                 // 7: any colour, for prize jars
         alb=mix(alb,t,skinM); }
     #endif
@@ -187,14 +187,17 @@ const POT_FRAG = /* glsl */`
     float n2=texture2D(uTex,uv*3.1+vec2(uTime*.021,-uTime*.05)).b;
     if (hot>.02) { float k=clamp(hot*(.72+n2*.42),0.,1.); c=mix(c,lava(k),smoothstep(.02,.30,hot)); }      // the bake draws the fire; the noise only makes it breathe
     #ifdef SKINS
-      if (sk>.5&&sk<1.5) c+=vec3(.10,.38,1.5)*pow(1.-nv,2.2)*skinM;
-      if (sk>1.5&&sk<2.5) { float b=.5+.5*sin(uTime*9.); c+=vec3(1.8,.22,.02)*(pow(1.-nv,2.)*(.5+.8*b))*skinM; }
+      if (sk>.5&&sk<1.5) c+=vec3(.05,.20,.85)*pow(1.-nv,3.)*skinM*.6;
+      if (sk>1.5&&sk<2.5) { float b=.5+.5*sin(uTime*9.); c+=vec3(1.5,.20,.02)*(pow(1.-nv,2.6)*(.25+.55*b))*skinM; }
       if (sk>3.5&&sk<4.5) { float cr=1.-smoothstep(.03,.14,crack); c=mix(c,lava(.52+.42*n2),cr*(.65+.35*n2)); c+=vec3(1.9,.50,.07)*pow(1.-nv,2.4)*skinM; }
     #endif
     float dm=vI.x;
-    if (dm>.01) { float cr=1.-smoothstep(.02+.10*dm,.06+.30*dm,crack); c=mix(c,lava(.55+.4*n2),clamp(cr*1.4,0.,1.)); }
-    { float wide=1.-smoothstep(.10,.55,crack), rim=pow(1.-nv,1.4), qq=smoothstep(.34,.52,vI.z*(wide+rim*.8)*(.88+.12*uPulse));
-      c=mix(c*(1.-.45*vI.z),lava(.56+.30*n2+.10*uPulse),qq); }
+    if (dm>.01) { float n3=texture2D(uTex,uv*.83+.37).r, open=smoothstep(.80-dm*1.15,1.-dm*1.15,n3*.7+n2*.3);                       // hurt: its cracks open patch by patch and show the fire inside
+      float core=(1.-smoothstep(0.,.010+.034*dm,crack))*open, halo=(1.-smoothstep(0.,.04+.13*dm,crack))*open;
+      c=mix(c,lava(.50+.45*n2),clamp(core*1.5,0.,1.))+vec3(1.4,.22,.02)*halo*halo*.35*dm; }
+    if (vI.z>.01) { float h=vI.z, core=1.-smoothstep(0.,.022+.035*h,crack), halo=1.-smoothstep(0.,.09+.20*h,crack), rim=pow(1.-nv,2.4);   // about to strike: fissures open white-hot and the ware round them glows; it stays ware
+      vec3 fire=mix(vec3(1.5,.20,.015),vec3(4.2,2.3,.75),core)*(.82+.18*uPulse)*(.7+.6*n2);
+      c=c*(1.-.40*h*halo)+fire*(core+halo*halo*.40)*smoothstep(0.,.5,h); c+=vec3(1.7,.42,.06)*rim*h*(.5+.5*uPulse)*.7; }
     c=mix(c,vec3(5.,3.6,2.2),vI.y*.7);
     if (uEncode>.5) c=toSRGB(tonemap(c)); else c=clamp(c,0.,60.);
     gl_FragColor=vec4(c,1.);
