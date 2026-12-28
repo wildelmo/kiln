@@ -224,6 +224,16 @@ def sculpt(name, balls, res=.05, voxel=None, relax=6, tris_max=None, noise_amp=0
     return smooth(o) or o
 
 
+def fuse(name, objs, voxel=.3, relax=4, tris_max=None, noise_amp=0., noise_scale=1., seed=0):
+    """Weld overlapping solids into one skin. Where they meet there is a crease, not a blend: slabs of muscle laid on a barrel.
+    The counterpart of sculpt(), which melts its masses together."""
+    o = join(objs, name); mod(o, 'REMESH', mode='VOXEL', voxel_size=voxel, use_smooth_shade=True)
+    if relax: mod(o, 'SMOOTH', factor=.5, iterations=relax)
+    if noise_amp: displace_noise(o, noise_amp, noise_scale, seed)
+    if tris_max and tris(o) > tris_max: mod(o, 'DECIMATE', ratio=tris_max / tris(o))
+    o.data.materials.clear(); return smooth(o) or o
+
+
 def loft(name, rings, seg=28, sub=5, cap=True, twist=0.):
     """A limb through cross-sections [(x, y, z, a, b[, n])]: centre, half-width, half-depth and squareness of each section
     (2 = an ellipse, 4 = a slab with round corners). The width lies along world X where the path allows it."""

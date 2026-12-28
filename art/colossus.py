@@ -13,7 +13,7 @@ import sys, os, json, time; sys.path.insert(0, os.path.dirname(os.path.abspath(_
 from creature import *
 from mathutils import Quaternion
 
-LOOK = '--look' in sys.argv; CLAY = '--clay' in sys.argv; RIGONLY = '--rig' in sys.argv; T0 = time.time()
+LOOK = '--look' in sys.argv; CLAY = '--clay' in sys.argv; RIGONLY = '--rig' in sys.argv; FAST = '--fast' in sys.argv; T0 = time.time()     # --fast: a coarse torso, for trying poses
 def tick(s): print(f'[{time.time() - T0:6.1f}s] {s}'); sys.stdout.flush()
 def arg(k, d): return type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
 reset(40); SPEC.setdefault('colossus', dict(parts=[])); C = Creature('colossus', arg('--size', 2048)); B = C.B; U = B.util; OUT = arg('--to', SHIP)
@@ -21,8 +21,8 @@ S = 26.                                                                     # fe
 SH = Vector((-20., 0., 22.)); SHL = Vector((20., 0., 22.)); HEAD = Vector((0., -1., 27.))
 RA = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))                             # the arm as modelled (out in front, palm down) -> as rigged (down, palm forward)
 SD = Vector((.80, -.30, .52)).normalized(); RL = SD.rotation_difference(Vector((0, 0, -1))).to_matrix()    # the stump as modelled (lifted) -> down
-white = dict(body=(.60, .54, .47), glaze=(.83, .79, .70), glaze_attr='glaze', soot_attr='soot', drip=.05, drip_scale=8., craze=62. if LOOK else 0., craze_stain=.55, craze_cover=.16, craze_w=.022, wear=.8, grime=.6,
-             rings=0., gloss=.07, gold_attr='gold', crack=2.6, speck=.6, scale=S, pour_attr='pour', pour_k=(5.4, 4.0, 1.55), pour_drip=.045)
+white = dict(body=(.60, .54, .47), glaze=(.83, .79, .70), glaze_attr='glaze', soot_attr='soot', drip=.05, drip_scale=13., craze=62. if LOOK else 0., craze_stain=.55, craze_cover=.16, craze_w=.022, wear=.8, grime=.6,
+             rings=0., gloss=.07, gold_attr='gold', crack=2.6, speck=.6, scale=S, pour_attr='pour', pour_k=(4.2, 2.9, .62), pour_drip=.045)
 m_out = mats.ceramic('co_out', U, hot_attr=None, crack_seed=3., **white)
 m_arm = mats.ceramic('co_arm', U, hot_attr=None, crack_seed=5., frame=RA.transposed().to_euler('XYZ'), **white)
 m_stump = mats.ceramic('co_stump', U, hot_attr=None, crack_seed=7., frame=RL.transposed().to_euler('XYZ'), **white)
@@ -86,23 +86,28 @@ XA = about(RA, SH); XL = about(RL, SHL)
 def coal(name, c, r, seed, sc=(1, 1, 1)):
     o = xf(blob(name, r, 3, .10, 1.4 / r, seed, scale=sc), loc=c); smooth(o); mat(o, m_coal); attrs(o, hot=lambda p, n: 1.); return o
 def rim(name, c, axis, a, b, t, m=None): o = ring(name, c, axis, a, b, t); mat(o, m or m_blue); attrs(o); return o
-T = [(0, 1., 14.5, 13.8, 8.6, 10.5), (0, 5.2, 16., 13.4, 5., 10.5), (0, .5, 22.4, 15.6, 6.2, 3.3), (0, 1., 25.8, 5.2, 5.4, 3.4),
-     (0, -1.2, 6.5, 9.3, 6.7, 7.6), (0, 0, -.6, 9.3, 9.0, 8.0), (0, -6.3, -.4, 4.8, 2.4, 3.0)]
+# Seen from the plate he is a bust: breast, shoulders, neck and head, from the height of his own breastbone. So the breast is two flat
+# slabs with a square lower edge and a furrow between, the shoulders a yoke that slopes up to a thick neck, collar bones on top:
+# built from cross-sections (kit.loft) and welded with creases (kit.fuse). Melted balls made him a balloon man.
+core = loft('core', [(0, 0, -6.5, 6.5, 6.5, 2.), (0, 0, -3., 9.1, 8.7, 2.1), (0, -.3, 1., 9.5, 7.6, 2.4), (0, -.7, 6.5, 10.5, 7.2, 2.8), (0, -.6, 11.5, 13.4, 8.0, 3.0), (0, -.2, 16.2, 16.6, 8.7, 3.2),
+                     (0, .4, 20.4, 18.2, 8.0, 3.2), (0, 1.2, 23.3, 14.6, 6.6, 2.8), (0, 1.4, 25.5, 8.2, 5.8, 2.4), (0, 1.0, 27.4, 5.7, 5.5, 2.1)], seg=56, sub=6)
+bits = [core]
 for s_ in (-1, 1):
-    T += [(s_ * 7.5, -6.9, 17.3, 7.7, 4.0, 5.5, (.10, 0, s_ * .20)),                                 # the breast, a slab each side
-          (s_ * 8.7, 2.6, 24.5, 8.7, 5., 3.2, (0, -s_ * .36, 0)), (s_ * 16.6, .4, 21.3, 5.0, 5.6, 5.0),      # shoulders sloping up to the neck
-          (s_ * 12.5, 3., 12.4, 4.8, 6.4, 8.6, (0, s_ * .18, 0)),                                   # the back narrowing to the waist
-          (s_ * 9.7, -3.6, 9.0, 3.3, 4.4, 2.2, (0, s_ * .5, 0)), (s_ * 9.2, -3.4, 5.6, 3.1, 4.4, 2.1, (0, s_ * .5, 0)), (s_ * 8.3, -2.6, 1.8, 3.2, 5., 3.6)]
-    for z, y, w, h in ((10.3, -7.9, 2.9, 1.9), (6.5, -8.3, 2.9, 1.8), (2.8, -8.1, 2.8, 1.8)): T += [(s_ * 3.0, y, z, w, 1.9, h)]   # the belly, in three courses
-T += [(0, -11.2, 17.2, -1.1, 1.8, 5.4), (0, -10.3, 6.4, -.5, 1.3, 6.2)]                              # the furrow down the middle
-torso = sculpt('torso', T, res=.5, relax=5, tris_max=22000, noise_amp=.08, noise_scale=.12, seed=3, melt=.35); mat(torso, m_out); tick('torso')
+    bits += [loft('pec', [(s_ * 7.9, -7.0, 12.7, 6.4, 1.0, 3.4), (s_ * 8.0, -7.9, 13.7, 7.5, 2.7, 3.7), (s_ * 8.1, -8.4, 16.6, 7.7, 3.3, 3.5), (s_ * 8.5, -8.0, 19.6, 7.6, 2.9, 3.0), (s_ * 9.6, -6.7, 21.9, 7.0, 1.7, 2.6)], seg=40, sub=5),
+             loft('trap', [(s_ * 2.5, 1.8, 26.5, 2.3, 4.5, 2.4), (s_ * 8.5, 1.8, 25.2, 2.7, 5.1, 2.6), (s_ * 15.8, 1.0, 23.5, 2.4, 4.7, 2.6)], seg=24, sub=5),
+             loft('socket', [(s_ * 15.6, .3, 17.4, 2.6, 3.2, 2.4), (s_ * 16.6, .4, 20.8, 4.4, 5.4, 2.6), (s_ * 16.9, .4, 23.6, 3.6, 4.6, 2.4)], seg=24, sub=4),
+             tube('clav', [(s_ * 1.3, -7.2, 22.5, .75), (s_ * 6., -7.4, 23.0, .85), (s_ * 11.5, -6.0, 23.5, .9), (s_ * 16., -3.2, 23.9, .8)], seg=10, sub=18),
+             loft('lat', [(s_ * 9.6, 1.2, 4.5, 2.4, 5.6, 2.6), (s_ * 12.6, 2.2, 11., 3.6, 6.6, 2.8), (s_ * 14.8, 2.0, 16.5, 3.4, 6.4, 2.8)], seg=24, sub=4),
+             loft('rib', [(s_ * 9.9, -4.2, 8.2, 2.6, 3.6, 2.8), (s_ * 10.6, -4.0, 10.8, 3.0, 4.0, 2.8), (s_ * 11.0, -3.6, 12.6, 2.4, 3.4, 2.8)], seg=20, sub=4)]
+    for z in (10.4, 6.6, 2.9): bits += [loft('ab', [(s_ * 3.15, -7.5, z - 1.6, 2.3, 1.0, 3.6), (s_ * 3.15, -8.25, z, 2.75, 1.75, 3.8), (s_ * 3.15, -7.6, z + 1.6, 2.3, 1.0, 3.6)], seg=24, sub=4)]
+torso = fuse('torso', bits, voxel=.6 if FAST else .3, relax=3, tris_max=24000, noise_amp=.06, noise_scale=.12, seed=3); mat(torso, m_out); tick('torso')
 # the fire in his chest, behind three sherds that were broken once and put back with gold
 HEART = Vector((0., -7.4, 15.4)); cap = dup(torso, 'cap'); cut(cap, xf(blob('c', 6.3, 3, .10, .25, 61, scale=(1., .85, 1.05)), loc=HEART + Vector((0, -2.2, 0))), op='INTERSECT')
 cut(torso, xf(blob('c', 5.6, 3, .14, .3, 62, scale=(1., .95, 1.05)), loc=HEART + Vector((0, -1.6, 0))), m_hole)
 c1, n1 = HEART + Vector((.9, 0, 0)), Vector((1., 0, .14)); c2, n2 = HEART + Vector((0, 0, -.4)), Vector((-.10, 0, 1.))
 pA = dup(cap, 'plateA'); cut(pA, half(c1, n1)); pB = dup(cap, 'plateB'); cut(pB, half(c1, -n1)); cut(pB, half(c2, -n2)); pC = cap; cut(pC, half(c1, -n1)); cut(pC, half(c2, n2))
-tongue = lambda p: 23.4 - 9.5 * wave(math.atan2(p.x, -p.y), 7., .8) - 5.5 * wave(math.atan2(p.x, -p.y), 11., 2.1) - .8 * math.sin(p.x * .5)        # poured over the shoulders only: it ran down the breast in a few long tongues
-pour_t = lambda p, n: (p.z - tongue(p)) / 2.2 + max(0., n.z) * .25
+tongue = lambda p: 21.6 - 2.6 * wave(math.atan2(p.x, -p.y), 5., .8) - 1.2 * wave(math.atan2(p.x, -p.y), 9., 2.1)        # poured over the shoulders: a line across the breast and the back
+pour_t = lambda p, n: (p.z - tongue(p)) / 9. + max(0., n.z) * .05                                                     # shallow, so that the tears the glaze adds below the line run metres down him
 for nm, o in (('plateA', pA), ('plateB', pB), ('plateC', pC)):
     mat(o, m_out, m_cut); v = [w.co for w in o.data.vertices]; c = sum(v, Vector()) / len(v)
     for w in o.data.vertices: w.co = c + (w.co - c) * .965 + Vector((0, -.22, 0))
@@ -111,7 +116,7 @@ sm = [seam(torso, [c1 + Vector((n1.z * -t, -6, t)) for t in (-6.2, -3, 0, 3, 6.4
 sm += [seam(torso, [HEART + Vector((math.sin(a) * 6.1, -6, math.cos(a) * 6.3)) for a in [i / 14 * TAU for i in range(15)]], .09, 3)]
 sm += [seam(torso, p, .075, 4 + i) for i, p in enumerate(([(-6.2, -9, 15.4), (-10.5, -8, 12.2), (-12.8, -6, 7.2), (-11.4, -6, 2.5)], [(5.4, -9, 12.), (7.2, -9, 7.5), (4.4, -9, 3.2), (5.6, -9, -1.)], [(3.6, -9, 20.8), (9.5, -8, 23.), (15.2, -4, 24.6)]))]
 attrs(torso, pour=pour_t, soot=lambda p, n: max(0., 1 - (p - HEART).length / 7.) * .8, hot=lambda p, n: max(0., 1 - (p - HEART).length / 6.))
-sm += [coal('cs', SH + Vector((1.2, 0, -.3)), 6.0, 81), coal('cs', SHL + Vector((-1.2, 0, -.3)), 6.0, 82), coal('cn', HEAD + Vector((0, 0, .4)), 4.5, 83), rim('rn', (0, 1., 27.3), (0, 0, 1), 5.5, 5.7, .7)]
+sm += [coal('cs', SH + Vector((.8, 0, -.2)), 4.7, 81), coal('cs', SHL + Vector((-.8, 0, -.2)), 4.7, 82), coal('cn', HEAD + Vector((0, 1.2, .2)), 3.9, 83), rim('rn', (0, 1., 27.6), (0, 0, 1), 5.6, 5.5, .7)]   # the fire at a joint is a line of light between two shells, not a ball on show
 part('torso', torso, (0, 0, 0), extra=sm); tick('chest')
 for nm, o in (('plateA', pA), ('plateB', pB), ('plateC', pC)):
     v = [w.co for w in o.data.vertices]; part(nm, o, sum(v, Vector()) / len(v), 'torso')
@@ -156,16 +161,22 @@ for nm, o in (('shellA', sA), ('shellB', sB)):
 
 # ------------------------------------------------------------------ the arm with the hand (modelled held out in front)
 EL = SH + Vector((0, -26., 0)); WR = EL + Vector((0, -24., 0)); KN = WR + Vector((0, -11., .3))
-arm = sculpt('armR', [(SH.x - .6, -2.4, SH.z + 1.0, 6.8, 8.0, 5.9, (.22, 0, 0)), (SH.x + .9, -13.2, SH.z + 2.0, 4.1, 8.6, 3.7), (SH.x - .7, -12.5, SH.z - 1.7, 4.9, 9.8, 3.6), (SH.x, -20.8, SH.z, 3.9, 4.6, 3.7)],
-             res=.4, relax=5, tris_max=5500, noise_amp=.07, noise_scale=.14, seed=5, melt=.4); mat(arm, m_arm)
-attrs(arm, pour=lambda p, n: (n.z - .35) * 3. + (p.y + 12.) * .16 + 1.0 * wave(p.y, .55, 1.) - .6)
-fore = sculpt('foreR', [(EL.x - .8, EL.y - 8.2, EL.z + .9, 4.5, 7.4, 4.3), (EL.x + .9, EL.y - 9., EL.z - .9, 4.3, 7.8, 4.1), (EL.x, EL.y - 16.5, EL.z, 3.9, 6., 3.2), (EL.x, EL.y - 21., EL.z, 3.7, 2.8, 2.6)],
-              res=.4, relax=5, tris_max=4500, noise_amp=.07, noise_scale=.14, seed=6, melt=.4); mat(fore, m_arm)
-attrs(fore, pour=lambda p, n: (n.z - .55) * 3. + (p.y - EL.y + 5.) * .40 - .6)
-d1 = drips('dr', [(SH.x - 3.6, -5., 17.6, 5.2, .30), (SH.x + 1.8, -8.5, 17.9, 7.5, .34), (SH.x - 2.2, -12.5, 17.6, 4.2, .26), (SH.x + 2.9, -15.5, 18.2, 6.2, .30), (SH.x - .6, -19., 18.6, 3.4, .24)])
-d2 = drips('dr', [(EL.x + 1.6, EL.y - 5.5, 17.8, 5.6, .30), (EL.x - 2.4, EL.y - 8.5, 17.9, 3.6, .25), (EL.x + .4, EL.y - 11.5, 18.4, 4.6, .26)])
-part('armR', arm, SH, 'torso', tip=(0, 0, -26.), xform=XA, extra=[d1, rim('re', EL + Vector((0, 3.2, 0)), (0, 1, 0), 4.5, 4.4, .75), coal('ce', EL, 3.9, 84)])
-part('foreR', fore, SH + Vector((0, 0, -26.)), 'armR', tip=(0, 0, -24.), xform=XA, extra=[d2, rim('rf', EL + Vector((0, -2.6, 0)), (0, 1, 0), 4.5, 4.4, .75), rim('rw', WR + Vector((0, 1.6, 0)), (0, 1, 0), 3.9, 2.9, .55), coal('cw', WR, 2.7, 85, (1.2, 1., .85))]); tick('arm')
+# Cross-sections again, welded with creases: the shoulder a cap that runs to a point half way down the upper arm, a slab of muscle in front
+# and one behind, the forearm thick below the elbow and flat at the wrist. (Modelled +x is the outer side, +z the back of the arm.)
+ab_ = [loft('ua', [(SH.x, -3., SH.z, 5.0, 4.9, 2.3), (SH.x, -9., SH.z, 5.0, 5.3, 2.6), (SH.x, -15., SH.z, 4.6, 4.9, 2.6), (SH.x, -21., SH.z, 3.9, 3.9, 2.4), (SH.x, -25.2, SH.z, 3.6, 3.6, 2.2)], seg=32, sub=5),
+       loft('bi', [(SH.x - .2, -5.5, SH.z - 2.6, 3.2, 2.2, 3.), (SH.x - .2, -11.5, SH.z - 3.2, 3.9, 3.0, 3.2), (SH.x - .2, -17.5, SH.z - 2.4, 3.0, 2.1, 3.)], seg=24, sub=5),
+       loft('tri', [(SH.x + .8, -7., SH.z + 2.6, 3.4, 2.3, 3.), (SH.x + 1., -13., SH.z + 3.0, 3.7, 2.7, 3.2), (SH.x + .6, -19.5, SH.z + 2.0, 2.7, 1.9, 3.)], seg=24, sub=5),
+       loft('delt', [(SH.x + 1., 3.4, SH.z + .8, 3.6, 3.7, 2.4), (SH.x + 1.2, -1., SH.z + 1., 6.3, 5.9, 2.6), (SH.x + 1.5, -6., SH.z + 1.2, 5.2, 4.6, 2.8), (SH.x + 1.6, -10.5, SH.z + 1., 2.6, 2.2, 2.8)], seg=32, sub=5)]
+arm = fuse('armR', ab_, voxel=.5 if FAST else .24, relax=3, tris_max=6500, noise_amp=.05, noise_scale=.14, seed=5); mat(arm, m_arm)
+attrs(arm, pour=lambda p, n: (n.z - .35) * 1.2 + (p.y + 12.) * .07 + .4 * wave(p.y, .55, 1.) - .25)
+fb_ = [loft('fa', [(EL.x, EL.y - 1.5, EL.z, 4.0, 3.9, 2.3), (EL.x, EL.y - 7., EL.z, 4.7, 4.3, 2.6), (EL.x, EL.y - 14., EL.z, 4.1, 3.4, 2.8), (EL.x, EL.y - 20., EL.z, 3.7, 2.6, 3.), (EL.x, EL.y - 23.4, EL.z, 3.6, 2.4, 3.)], seg=32, sub=5),
+       loft('ext', [(EL.x + 1.6, EL.y - 3., EL.z + 1.8, 2.6, 2.2, 3.), (EL.x + 1.9, EL.y - 8.5, EL.z + 2.0, 3.1, 2.7, 3.2), (EL.x + 1.3, EL.y - 15., EL.z + 1.3, 2.2, 1.7, 3.)], seg=24, sub=5),
+       loft('flex', [(EL.x - 1.5, EL.y - 3.5, EL.z - 1.7, 2.7, 2.3, 3.), (EL.x - 1.8, EL.y - 9.5, EL.z - 1.9, 3.2, 2.7, 3.2), (EL.x - 1.2, EL.y - 16.5, EL.z - 1.2, 2.2, 1.7, 3.)], seg=24, sub=5)]
+fore = fuse('foreR', fb_, voxel=.5 if FAST else .24, relax=3, tris_max=5500, noise_amp=.05, noise_scale=.14, seed=6); mat(fore, m_arm)
+attrs(fore, pour=lambda p, n: (n.z - .55) * 1.2 + (p.y - EL.y + 5.) * .16 - .25)
+# (glaze that hung from the arm in tears as it was fired stood out like nails as soon as the arm moved: his tears are in the glaze now, not on it)
+part('armR', arm, SH, 'torso', tip=(0, 0, -26.), xform=XA, extra=[rim('re', EL + Vector((0, 3.2, 0)), (0, 1, 0), 4.5, 4.4, .75), coal('ce', EL, 3.6, 84)])
+part('foreR', fore, SH + Vector((0, 0, -26.)), 'armR', tip=(0, 0, -24.), xform=XA, extra=[rim('rf', EL + Vector((0, -2.6, 0)), (0, 1, 0), 4.5, 4.4, .75), rim('rw', WR + Vector((0, 1.6, 0)), (0, 1, 0), 3.9, 2.9, .55), coal('cw', WR, 2.7, 85, (1.2, 1., .85))]); tick('arm')
 FING = [(4.05, .0, 1.10, 1.00, 9.2, 6.), (1.35, -.5, 1.14, 1.04, 10.2, 1.5), (-1.35, -.1, 1.08, .98, 9.5, -4.), (-3.95, .7, .95, .88, 7.9, -11.)]   # each finger: across the knuckles, along, half-width, half-thickness, length, splay
 palm = loft('palm', [(WR.x, WR.y + 1.2, WR.z, 3.9, 2.6, 2.6), (WR.x, WR.y - 2.5, WR.z, 5.0, 2.2, 3.6), (WR.x - .1, WR.y - 6.5, WR.z + .15, 5.6, 1.85, 4.2), (WR.x - .1, KN.y + .4, KN.z, 5.5, 1.55, 4.2)], seg=44, sub=6)
 mound = sculpt('mound', [(WR.x + 3.5, WR.y - 3.6, WR.z - 1.2, 2.5, 3.9, 1.6), (WR.x - 3.4, WR.y - 5., WR.z - 1.1, 1.8, 4.6, 1.3)] +                        # the ball of the thumb, the heel of the hand
@@ -188,7 +199,7 @@ def digit(i, k, d, L0, L1, hw, ht, tipcut):
     b = loft(f'f{i}b', [R(mid - d * .75, 1.12, 1.12, 3.6), R(mid + d * .45, 1.04, 1.03, 4.2), R(mid + d * L1 * .26, .91, .87, 5.), R(j - d * .45, .93, .88, 4.6), R(j, .85, .79, 4.2), R(j + d * .45 + dn * .05, .92, .86, 4.6),
                        R(tip - d * L1 * .20 + dn * .50, .86, .76, 5.), R(tip - d * .55 + dn * .72, .74, .58, 4.)], seg=24, sub=4)
     mat(b, m_arm); displace_noise(b, .03, .3, 20 + i)
-    if tipcut == 'hollow': b = hollow(b, tip - d * 1.5 + dn * .6, d, hw * .95, 2.5, 40 + i)
+    if tipcut == 'hollow': b = hollow(b, tip - d * .8 + dn * .6, d, hw * .60, 1.3, 40 + i)                 # (a bigger break than this took the whole piece)
     elif tipcut: cut(b, xf(blob('c', .8, 2, .3, 1.5, 44 + i), loc=tip + Vector(tipcut)))
     for o in (a, b): attrs(o, soot=lambda p, n: max(0., 1 - (p - mid).length / 1.6) * .5)
     part(f'f{i}a', a, rest(k), 'handR', tip=RA @ (d * L0), xform=XA); part(f'f{i}b', b, rest(mid), f'f{i}a', tip=RA @ (tip + dn * .72 - mid), xform=XA)
@@ -226,7 +237,9 @@ def write_rig():
           f'// The mend under the palm that the melt drips from is at {g(RA @ (SEAM[2] - WR))} in handR. The fire shows through the head at about {g(BRK)} in head.',
           'export const COLOSSUS = [']
     js += ['  ' + json.dumps(r).replace('"name"', 'name').replace('"parent"', 'parent').replace('"pos"', 'pos').replace('"hp"', 'hp').replace('"min"', 'min').replace('"max"', 'max').replace('"tip"', 'tip').replace('"tris"', 'tris').replace('"', "'") + ',' for r in rows]
-    js += ['];', '']
+    js += ['];', '// Poses worked out with the model (art/colossus.py pose()): rotation of each part about its pivot, radians, for object.rotation.set(x, y, z).',
+           '// sleep: as the last level finds him. reach: the concept picture. grab: his hand hung over the whole plate.',
+           'export const POSES = ' + json.dumps({k: game_pose(pose(k)) for k in ('sleep', 'reach', 'grab')}).replace('"', '') .replace('}, ', '},\n  ').replace('{sleep', '{\n  sleep').replace('}}', '},\n}') + ';', '']
     open(os.path.join(REPO, 'src', 'colossus_rig.js'), 'w').write('\n'.join(js))
     spec = json.load(open(RIG)); spec['colossus'] = dict(scale=1, hp=400, radius=30, boss=1, parts=[dict(name=r['name'], parent=r['parent'], pos=r['pos'], hp=r['hp'], flags={}, min=r['min'], max=r['max'], tris=r['tris'], tip=r['tip']) for r in rows])
     json.dump(spec, open(RIG, 'w'), indent=1); print('rig written:', len(rows), 'parts')
@@ -244,27 +257,44 @@ def fk(root, local):
     return W
 
 
-def look():
+ROOT = Matrix.Translation((0, 34.6, -15.5))              # where he stands in the last level: Blender axes, the plate's floor at the origin
+def pose(kind):
+    """Rotation of every part that moves, about its pivot, for a named pose.
+    sleep: as the level finds him, bowed over the terrace with his hand laid across it, fingertips at the rim of the plate.
+    reach: the concept picture, the open hand coming at the player from the left. grab: the hand hung over the whole plate."""
     Rx = lambda a: Matrix.Rotation(math.radians(a), 3, 'X'); Ry = lambda a: Matrix.Rotation(math.radians(a), 3, 'Y'); Rz = lambda a: Matrix.Rotation(math.radians(a), 3, 'Z')
-    root = Matrix.Translation((0, 34.6, -15.5)); L = {'torso': Rz(8) @ Rx(15), 'head': Rz(-10) @ Rx(22), 'armL': Ry(-104) @ Rx(-12)}
-    L['hips'] = L['torso'].inverted()
-    # the reach of the concept picture: the hand coming at the player from the left, open, the head above it. --grab: the hand hung over the whole plate
-    grab = '--grab' in sys.argv
-    W = fk(root, L); S_ = W['torso'] @ SH; Wr = Vector((-6., 5., 10.)) if grab else Vector((-11.5, 15.5, 11.5)); pc = Vector((1.5, -.5, 7.)) if grab else Vector((-6.2, 7.2, 8.6)); d = (Wr - S_).length; al = (Wr - S_) / d
-    a = (26. ** 2 - 24. ** 2 + d * d) / (2 * d); pole = Vector((-1., .1, .55)); pole = (pole - al * pole.dot(al)).normalized(); E_ = S_ + al * a + pole * math.sqrt(max(0., 26. ** 2 - a * a))
-    Tw = W['torso'].to_3x3(); down = Vector((.08, -.22, -1.)) if grab else Vector((.25, -.62, -.75))
-    Ma = basis(E_ - S_, Vector((0, -1, -.3))); Mf = basis(Wr - E_, down); Mh = basis(pc - Wr, down)
+    if kind == 'sleep': L = {'torso': Rx(9), 'head': Rz(6) @ Rx(28)}
+    else: L = {'torso': Rz(8) @ Rx(15), 'head': Rz(-10) @ Rx(22), 'armL': Ry(-104) @ Rx(-12)}
+    L['hips'] = L['torso'].inverted(); W = fk(ROOT, L); S_ = W['torso'] @ SH
+    Wr, pc, pole, down = {'sleep': ((-10.5, 26., 3.6), (-9.1, 20.7, 3.2), (-.85, .2, .5), (0, 0, -1.)), 'grab': ((-6., 5., 10.), (1.5, -.5, 7.), (-1., .1, .55), (.08, -.22, -1.)),
+                          'reach': ((-11.5, 15.5, 11.5), (-6.2, 7.2, 8.6), (-1., .1, .55), (.25, -.62, -.75))}[kind]
+    Wr, pc, pole, down = Vector(Wr), Vector(pc), Vector(pole), Vector(down); d = (Wr - S_).length; al = (Wr - S_) / d
+    a = (26. ** 2 - 24. ** 2 + d * d) / (2 * d); pole = (pole - al * pole.dot(al)).normalized(); E_ = S_ + al * a + pole * math.sqrt(max(0., 26. ** 2 - a * a))
+    Tw = W['torso'].to_3x3(); Ma = basis(E_ - S_, Vector((0, -1, -.3))); Mf = basis(Wr - E_, down); Mh = basis(pc - Wr, down)
     L['armR'] = Tw.inverted() @ Ma; L['foreR'] = Ma.inverted() @ Mf; L['handR'] = Mf.inverted() @ Mh
-    for i, sp in zip(range(1, 5), (-12, -3, 6, 15)):
-        L[f'f{i}a'] = Ry(sp) @ Rx(-10 - 4 * i); L[f'f{i}b'] = Rx(-24 - 3 * i)
-    L['f0a'] = Ry(-22) @ Rx(-8); L['f0b'] = Rx(-18)
-    W = fk(root, L)
+    if kind == 'sleep':                                    # the fingers arched, their tips pressing on the tiles
+        for i, sp in zip(range(1, 5), (-10, -3, 4, 12)): L[f'f{i}a'] = Ry(sp) @ Rx(-13 - i); L[f'f{i}b'] = Rx(-12)
+        L['f0a'] = Ry(-30) @ Rx(-6); L['f0b'] = Rx(-10)
+    else:
+        for i, sp in zip(range(1, 5), (-12, -3, 6, 15)): L[f'f{i}a'] = Ry(sp) @ Rx(-10 - 4 * i); L[f'f{i}b'] = Rx(-24 - 3 * i)
+        L['f0a'] = Ry(-22) @ Rx(-8); L['f0b'] = Rx(-18)
+    return L
+def game_pose(L):
+    """The same rotations as the game wants them: Euler angles in three.js's XYZ order, in game axes."""
+    C = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0))); out = {}
+    for n, M in L.items():
+        G_ = C @ M.to_3x3() @ C.transposed(); out[n] = [round(math.atan2(-G_[1][2], G_[2][2]), 4) + 0., round(math.asin(max(-1., min(1., G_[0][2]))), 4) + 0., round(math.atan2(-G_[0][1], G_[0][0]), 4) + 0.]
+    return out
+
+
+def look():
+    kind = 'sleep' if '--sleep' in sys.argv else 'grab' if '--grab' in sys.argv else 'reach'; W = fk(ROOT, pose(kind))
     for n, (o, *_) in PARTS.items(): o.matrix_world = W[n]
     if CLAY:
         c = bpy.data.materials.new('clay'); c.use_nodes = True; c.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.62, .60, .56, 1)
         for o, *_ in PARTS.values(): mat(o, c)
     else: B.neutral()
-    studio(ground=False, res=(1040, 960), exposure=0., light=dict(sun_dir=(-.86, -.48, .17), sun_strength=4.4, sun_color=(1., .50, .22), sky_strength=.16, sun_angle=2.5))
+    studio(ground=False, res=(1040, 960), exposure=0., light=dict(sun_dir=(-.826, -.516, .225), sun_strength=5.2, sun_color=(1., .47, .17), sky_strength=.16, sun_angle=2.5))
     def flat(name, col, rough): m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; return m
     bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=96, radius=16.); fl = new_obj('floor', bm); fl.data.materials.append(flat('fl', (.60, .56, .50), .35))
     bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=96, radius=8.2); pl = new_obj('plate', bm); pl.location = (0, 0, .02); pl.data.materials.append(flat('pl', (.70, .68, .64), .25))
