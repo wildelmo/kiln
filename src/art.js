@@ -216,8 +216,12 @@ export function setMat(set, light, defines = {}) {
 }
 export function seaMat() { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU }, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, transparent: true, depthWrite: false, premultipliedAlpha: true }); }
 // the far shore: a photograph of the modelled island (art/harbour/band.py), premultiplied, hung on a wall that follows the shoreline
-export function bandMat(tex) { return new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex } }, vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `precision highp float; uniform sampler2D uMap; varying vec2 vUv; void main(){ gl_FragColor=texture2D(uMap,vUv); }`, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthWrite: false }); }
+// The picture is still, but its fire is not: where a texel is fire-coloured, grain from the water tile runs down through it, so the fall pours.
+export function bandMat(tex) { return new THREE.ShaderMaterial({ uniforms: { ...U, ...AU, uMap: { value: tex } }, vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `precision highp float; uniform sampler2D uMap,uWat; uniform float uTime; varying vec2 vUv;
+    void main(){ vec4 c=texture2D(uMap,vUv); float fire=smoothstep(.38,.66,c.r-c.b)*c.a;
+      if (fire>.01) { float n=texture2D(uWat,vec2(vUv.x*90.,vUv.y*14.-uTime*.33)).a, m=texture2D(uWat,vec2(vUv.x*37.+.3,vUv.y*6.-uTime*.19)).a; c.rgb*=1.+fire*(n+m-1.)*1.9; }
+      gl_FragColor=c; }`, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthWrite: false }); }
 export function skyCubeMat(tex) { return new THREE.ShaderMaterial({ uniforms: { uSky: { value: tex } }, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false }); }
 // set: textures from loadSet. skins: creatures that can be glazed, dipped or dusted.
 export function potMat(set, { skins = true, extra = {} } = {}) {
