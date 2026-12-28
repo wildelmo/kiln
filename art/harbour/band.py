@@ -21,8 +21,9 @@ a = load_exr(TMP + '/band.exr'); al = np.clip(a[..., 3:4], 0, 1); rgb = np.where
 def blur(x, sg):
     k = np.exp(-.5 * (np.arange(-int(sg * 3), int(sg * 3) + 1) / sg) ** 2); k /= k.sum()
     x = np.apply_along_axis(lambda v: np.convolve(v, k, 'same'), 0, x); return np.stack([np.convolve(np.concatenate([r[-len(k):], r, r[:len(k)]]), k, 'same')[len(k):-len(k)] for r in x])
-hot = np.maximum(a[..., :3] - 2.2, 0)[: H // 4 * 4, : W // 4 * 4].reshape(H // 4, 4, W // 4, 4, 3).mean((1, 3)); s4 = max(1., 8. / q)
-glow = sum(np.dstack([blur(hot[..., c], sg) for c in range(3)]) * g for sg, g in ((s4 * .6, .30), (s4 * 2.2, .22)))
+hot = np.maximum(a[..., :3] - 2.2, 0); hot = hot * np.clip((hot[..., 0] - 1.25 * hot[..., 1]) / (hot[..., 0] + 1e-3) * 3.5, 0, 1)[..., None]      # fire only: not the sun's glint on gold, not a stray bright sample
+hot = hot[: H // 4 * 4, : W // 4 * 4].reshape(H // 4, 4, W // 4, 4, 3).mean((1, 3)); s4 = max(1., 8. / q)
+glow = sum(np.dstack([blur(hot[..., c], sg) for c in range(3)]) * g for sg, g in ((s4 * .6, .20), (s4 * 2.2, .12)))
 glow = np.dstack([np.asarray(Image.fromarray(glow[..., c].astype(np.float32)).resize((W, H), Image.BILINEAR)) for c in range(3)])
 pm = np.dstack([tonemap(rgb + glow) * al + tonemap(glow) * (1 - al), al])   # premultiplied in display space: filters cleanly, blends with ONE, 1 - a
 front = pm[:, W // 4: 3 * W // 4]; back = np.concatenate([pm[:, 3 * W // 4:], pm[:, :W // 4]], 1)

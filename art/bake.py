@@ -119,11 +119,22 @@ class Baker:
             sc.render.bake.use_clear = False; sc.render.bake.target = 'IMAGE_TEXTURES'; t = time.time()
             for o in objs: active(o); bpy.ops.object.bake(type=typ, **kw)
             print(f'  light {k} {time.time() - t:.1f}s'); sys.stdout.flush()
+        # the diffuse passes see nothing on bare metal, so a gold seam would bake as a slit of darkness: light metal as if it were ware
+        held = []
+        for m in {m for o in objs for m in o.data.materials if m and m.node_tree}:
+            for nd in m.node_tree.nodes:
+                if nd.type == 'BSDF_PRINCIPLED':
+                    i = nd.inputs['Metallic']; src = [l.from_socket for l in i.links]
+                    for l in list(i.links): m.node_tree.links.remove(l)
+                    held.append((m, i, src, i.default_value)); i.default_value = 0.
         sun.hide_render = True; run('sky', 'DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'})
         sun.hide_render = False; bg.inputs[1].default_value = 0.; run('bnc', 'DIFFUSE', pass_filter={'INDIRECT'})
         mb = sc.cycles.max_bounces; sc.cycles.max_bounces = 0; run('lit', 'DIFFUSE', pass_filter={'DIRECT'})
         sun.data.use_shadow = False; run('open', 'DIFFUSE', pass_filter={'DIRECT'}); sun.data.use_shadow = True
         sc.cycles.max_bounces = mb; bg.inputs[1].default_value = s0
+        for m, i, src, v in held:
+            i.default_value = v
+            for so in src: m.node_tree.links.new(so, i)
         a = px(im['sky'])[..., :3] + px(im['bnc'])[..., :3]; lit = px(im['lit'])[..., :3].sum(2); op = px(im['open'])[..., :3].sum(2)
         vis = np.where(op > 1e-3, lit / np.maximum(op, 1e-3), 0.)
         self.light = np.dstack([np.sqrt(np.clip(a / lmax, 0, 1)), np.clip(vis, 0, 1)])
