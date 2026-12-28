@@ -1,0 +1,63 @@
+job 44: summit/build.py --final
+exit 0 after 327 s
+
+00:01.313  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+top tris 12688 {'paving': 12688}
+  bake EMIT x1 24spp 4.7s
+  bake EMIT x1 2spp 4.2s
+  bake EMIT x1 2spp 4.2s
+  bake EMIT x1 2spp 4.2s
+  bake NORMAL x1 2spp 4.4s
+  ktx top_c.ktx2 3120 KB
+  ktx top_n.ktx2 877 KB
+  ktx top_m.ktx2 724 KB
+wall5 tris 27574 {'wall': 4402, 'piers': 11548, 'rubble': 2200, 'kiln0': 4708, 'kiln1': 4716}
+  bake EMIT x5 24spp 18.8s
+  bake EMIT x5 2spp 18.1s
+  bake EMIT x5 2spp 18.0s
+  bake EMIT x5 2spp 18.1s
+  bake NORMAL x5 2spp 18.9s
+  ktx wall5_c.ktx2 8569 KB
+  ktx wall5_n.ktx2 2873 KB
+  ktx wall5_m.ktx2 1971 KB
+rim5 tris 7540 {'rim': 7540}
+  bake EMIT x1 24spp 1.2s
+  bake EMIT x1 2spp 1.1s
+  bake EMIT x1 2spp 1.1s
+  bake EMIT x1 2spp 1.1s
+  bake NORMAL x1 2spp 1.1s
+  ktx rim5_c.ktx2 558 KB
+  ktx rim5_n.ktx2 602 KB
+  ktx rim5_m.ktx2 395 KB
+  light sky 1.2s
+  light bnc 1.0s
+  light lit 1.0s
+  light open 1.0s
+  ktx top_l.ktx2 206 KB
+  kmesh top.kmesh: 1 meshes, 32016 verts, 12688 tris, 668 KB
+  light sky 5.8s
+  light bnc 4.6s
+  light lit 4.6s
+  light open 4.6s
+  ktx wall5_l.ktx2 702 KB
+  kmesh wall5.kmesh: 1 meshes, 27452 verts, 27574 tris, 671 KB
+  light sky 0.9s
+  light bnc 0.7s
+  light lit 0.7s
+  light open 0.7s
+  ktx rim5_l.ktx2 61 KB
+  kmesh rim5.kmesh: 1 meshes, 5540 verts, 7540 tris, 147 KB
+  light sky 1.1s
+  light bnc 0.8s
+  light lit 0.9s
+  light open 0.9s
+  ktx floor5_l.ktx2 123 KB
+05:17.266  render           | Saved: 'D:\git-home\kiln-render\.tmp\top_eye_1.png'
+rendered D:\git-home\kiln-render\.tmp/top_eye_1.png 3.0 s
+05:20.235  render           | Saved: 'D:\git-home\kiln-render\.tmp\top_eye_2.png'
+rendered D:\git-home\kiln-render\.tmp/top_eye_2.png 3.0 s
+05:23.266  render           | Saved: 'D:\git-home\kiln-render\.tmp\top_eye_3.png'
+rendered D:\git-home\kiln-render\.tmp/top_eye_3.png 3.0 s
+05:26.282  render           | Saved: 'D:\git-home\kiln-render\.tmp\top_eye_4.png'
+rendered D:\git-home\kiln-render\.tmp/top_eye_4.png 3.0 s
