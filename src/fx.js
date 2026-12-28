@@ -52,6 +52,13 @@ export class FX {
   ring(p, s, life = .3) { this.glow.add({ x: p.x, y: p.y, z: p.z, s0: s * .15, s1: s, life, k: 2, r: 1, gr: .75, b: .4, a: .8 }); }
   star(p, s, life = .1) { this.glow.add({ x: p.x, y: p.y, z: p.z, s0: s, s1: s * .5, life, k: 3, r: 1, gr: .85, b: .55, a: 1 }); }
   puff(p, n, s, dark = 0, sp = .8) { for (let i = 0; i < n; i++) { const c = dark ? rnd(.12, .22) : rnd(.86, .98); this.smoke.add({ x: p.x + rnd(-1, 1) * s * .3, y: p.y + rnd(-1, 1) * s * .3, z: p.z + rnd(-1, 1) * s * .3, vx: rnd(-sp, sp), vy: rnd(0, sp), vz: rnd(-sp, sp), drag: 2.5, g: -.25, s0: s * .35, s1: s * rnd(.8, 1.3), life: rnd(.5, 1.1), k: 1, r: c, gr: c * (dark ? .9 : .95), b: c * (dark ? .85 : .88), a: dark ? .55 : .42 }); } }
+  // A shot landing on a pot. dir: the way the shot was going; power: 1 is a pistol ball, .4 a kettle drop or one pellet, 2 a shell;
+  // kind: 'bolt', 'pellet'. What is thrown comes back out of the wound, toward the gun, the way real spall does.
+  impact(p, dir, power = 1, kind = 'bolt') {
+    const k = Math.sqrt(power); this.flash(p, .42 * k); this.star(p, .3 * k);
+    for (let i = kind === 'pellet' ? 2 : Math.round(3 + power * 2); i > 0; i--) { V.set(rnd(-1, 1), rnd(-.5, 1), rnd(-1, 1)).multiplyScalar(2.2 * k).addScaledVector(dir, -rnd(.5, 3) * k); V.y += 1.6 * Math.random(); this.drip(p, V, .016 * rnd(.5, 1.3) * k); }
+    if (power > .8) this.smoke.add({ x: p.x, y: p.y, z: p.z, vx: -dir.x * 1.2, vy: .5 - dir.y * 1.2, vz: -dir.z * 1.2, drag: 3, g: -.2, s0: .08 * k, s1: .5 * k, life: .5, k: 1, r: .8, gr: .74, b: .66, a: .3 });
+  }
   splash(x, z, s) { V.set(x, STAGE.sea + .05, z); if (STAGE.lava) { const p = V.clone(); this.burst(p, 5 + s * 6, 3 + s, .04 + s * .015, 4); this.flash(p, s * 1.2); this.audio.splash(p, s); return; } this.puffW(V, s); this.audio.splash(V, s); }
   puffW(p, s) { for (let i = 0; i < 7; i++) this.smoke.add({ x: p.x + rnd(-.3, .3) * s, y: p.y, z: p.z + rnd(-.3, .3) * s, vx: rnd(-.8, .8), vy: rnd(1.5, 4) * Math.sqrt(s), vz: rnd(-.8, .8), g: 9, s0: .08 * s, s1: .34 * s, life: rnd(.4, .8), k: 1, r: .85, gr: .97, b: 1, a: .7 }); }
   update(dt) {
