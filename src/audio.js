@@ -124,7 +124,7 @@ export class AudioKit {
   // ---- the player's own guns. The shot always plays whole. What the place sends back (water and far shore, or the
   // room) is a second recording, and the next shot cuts it short: a burst is one roar with one echo after it, not a pile of echoes.
   own(b, vol, rate = 1) { const C = this.ctx, s = C.createBufferSource(), g = C.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(this.gun); s.onended = () => g.disconnect(); s.start(); return { s, g }; }
-  answer(k, i, vol) { const B = this.bank[k + '_' + this.space], C = this.ctx, t = C.currentTime, old = this.tails[k]; if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, .06); old.s.stop(t + .45); } this.tails[k] = B ? this.own(B[i % B.length], vol) : null; }
+  answer(k, i, vol) { const B = this.bank[k + '_' + this.space], C = this.ctx, t = C.currentTime, old = this.tails[k]; if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, .06); old.s.stop(t + .45); } this.tails[k] = B ? this.own(B[i % B.length], vol * 1.25) : null; }
   shot(k, vol, dip, hold, tail = true) {
     if (!this.on || this.ctx.state !== 'running' || !this.real[k]) return false; const i = this.pick(k), v = vol * (.93 + R() * .14);
     this.own(this.bank[k][i], v, .985 + R() * .03); if (tail) this.answer(k, i, v); this.dip(dip, hold); return true;

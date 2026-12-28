@@ -13,8 +13,8 @@ const GUNS = [
   { up: .03, back: .006, w: 55, z: .45, twist: 1.2, hand: [[.5, 28, 0]], off: [] },
   { up: .34, back: .06, w: 16, z: .6, twist: .25, hand: [[1, 70, 0], [.5, 110, 70]], off: [[.35, 50, 10]] },
 ];
-// the muzzle blast: [flash size, tongue of flame length, embers, smoke puffs, ring]
-const BLAST = [[.26, .4, 2, 1, 0], [.5, .9, 9, 5, 1], [.12, .2, .5, .34, 0], [.42, .65, 5, 4, 1]];
+// the muzzle blast: [flash size, tongue of flame length, embers, smoke puffs, shock ring (off: at arm's length it read as a magic halo)]
+const BLAST = [[.26, .4, 2, 1, 0], [.5, .9, 9, 5, 0], [.12, .2, .5, .34, 0], [.42, .65, 5, 4, 0]];
 
 class Spring { // one way the gun can move: thrown by a shot, pulled back by the wrist
   constructor() { this.x = 0; this.v = 0; }
@@ -33,10 +33,10 @@ export class GunFeel {
   // Fire leaves the barrel as a tongue along the line of the shot, with a flash where it starts, sparks thrown ahead and
   // smoke rolling after. All of it is drawn with sprites that add light, never a real lamp: a lamp per shot would cost frames.
   blast(gun, p, d) {
-    const fx = this.fx, [fl, len, em, sm, ring] = BLAST[gun], n = this.n++; fx.star(p, fl, .07); fx.flash(p, fl * 1.2, 1, .62, .22, .08);
-    for (let i = 1; i <= 4; i++) { const f = i / 4; V.copy(p).addScaledVector(d, len * f * f); fx.glow.add({ x: V.x, y: V.y, z: V.z, vx: d.x * 5 * f, vy: d.y * 5 * f, vz: d.z * 5 * f, s0: fl * (.75 - f * .4), s1: fl * (.5 - f * .3), life: .05 + f * .05, r: 1, gr: .8 - f * .35, b: .42 - f * .32, a: .95 }); }
+    const fx = this.fx, [fl, len, em, sm, ring] = BLAST[gun], n = this.n++; fx.star(p, fl, .05); fx.flash(p, fl * 1.2, 1, .62, .22, .055);
+    for (let i = 1; i <= 4; i++) { const f = i / 4; V.copy(p).addScaledVector(d, len * f * f); fx.glow.add({ x: V.x, y: V.y, z: V.z, vx: d.x * 5 * f, vy: d.y * 5 * f, vz: d.z * 5 * f, s0: fl * (.75 - f * .4), s1: fl * (.5 - f * .3), life: .04 + f * .035, r: 1, gr: .8 - f * .35, b: .42 - f * .32, a: .95 }); }
     for (let i = em < 1 ? (n % 2 ? 1 : 0) : em; i > 0; i--) { W.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(.28).add(d).multiplyScalar(rnd(5, 15) * (.6 + fl)); fx.drip(V.copy(p).addScaledVector(d, .05), W, rnd(.004, .011)); }
-    for (let i = sm < 1 ? (n % 3 ? 0 : 1) : sm; i > 0; i--) { const c = rnd(.7, .9), u = rnd(.4, 2.6) * (.5 + fl); fx.smoke.add({ x: p.x + d.x * .08, y: p.y + d.y * .08, z: p.z + d.z * .08, vx: d.x * u + rnd(-.3, .3), vy: d.y * u + rnd(.1, .5), vz: d.z * u + rnd(-.3, .3), drag: 4, g: -.35, s0: .04 + fl * .08, s1: fl * rnd(.5, .9), life: rnd(.45, .9) * (.6 + fl * .7), k: 1, r: c, gr: c * .96, b: c * .9, a: .16 + fl * .14 }); }
+    for (let i = sm < 1 ? (n % 3 ? 0 : 1) : sm; i > 0; i--) { const c = rnd(.7, .9), u = rnd(.4, 2.6) * (.5 + fl); fx.smoke.add({ x: p.x + d.x * .08, y: p.y + d.y * .08, z: p.z + d.z * .08, vx: d.x * u + rnd(-.3, .3), vy: d.y * u + rnd(.1, .5), vz: d.z * u + rnd(-.3, .3), drag: 4, g: -.35, s0: .04 + fl * .08, s1: fl * rnd(.5, .9), life: rnd(.4, .8) * (.6 + fl * .6), k: 1, r: c, gr: c * .96, b: c * .9, a: .12 + fl * .1 }); }
     if (ring) fx.ring(V.copy(p).addScaledVector(d, .1), fl * 1.1, .12);
   }
   // a pot of size big has just been broken by the player: the other hand feels it land

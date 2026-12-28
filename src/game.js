@@ -88,7 +88,7 @@ class Creature {
   knock(q, dir, pw) { const J = this.jolt ||= { d: new THREE.Vector3(), k: 0, a: 0, q: null, s: 1 }; J.d.copy(dir); J.d.y *= .3; J.k = Math.min(1.8, J.k + pw); J.a = Math.min(1.5, (J.q === q ? J.a : 0) + pw); J.q = q; J.s = Math.random() < .5 ? -1 : 1; }
   reel(dt) {
     const J = this.jolt; if (!J || J.k + J.a < .01 || this.dead) return this.r.sync(); J.k *= Math.exp(-dt * 10); J.a *= Math.exp(-dt * 8);
-    const m = .075 / Math.max(.8, this.s.radius * (this.s.boss ? 2.5 : 1)), o = J.q && J.q.alive ? J.q.o : null, ax = J.a * (this.s.boss ? .05 : .16), az = ax * .5 * J.s;
+    const m = .075 / Math.max(.8, (this.s.radius || 1) * (this.s.boss ? 2.5 : 1)), o = J.q && J.q.alive ? J.q.o : null, ax = J.a * (this.s.boss ? .05 : .16), az = ax * .5 * J.s;
     this.p.addScaledVector(J.d, J.k * m); if (o) { o.rotation.x -= ax; o.rotation.z += az; } this.r.sync(); this.p.addScaledVector(J.d, -J.k * m); if (o) { o.rotation.x += ax; o.rotation.z -= az; }
   }
   // every boss also throws violet blades, more of them as it gets hurt. They cannot be shot, only dodged
@@ -216,7 +216,7 @@ class Creature {
     if (this.glaze > 0 && !(q.heat > .3)) { if (src === 'rang' || src === 'blast') return this.strip(pt.clone()); if (src === 'pellet' && (this.glaze -= n) <= 0) return this.strip(pt.clone()); g.audio.clang(pt); g.deflected(pt); return; }
     if (this.guard && (k = this.guard(q, k, pt, src)) <= 0) { if (!this.dead) g.audio.clang(pt); return; } if (this.kind === 'giant') { if (q === body) { A.copy(pt); this.mouth(B); k *= A.distanceTo(B) < 1.7 ? 1.25 : .3; } if (q.d.hp > 90) k = 0; }
     if (q.d.crit) k *= 1.3; q.hp -= k; q.flash = 1; const mx = q.max || (q === body && this.kind === 'giant' ? this.s.hp : q.d.hp); q.dmg = Math.max(q.dmg, clamp(1 - q.hp / mx, .25, 1)); g.audio.hit(pt, 3 * (1 - q.hp / mx));
-    this.force = src === 'pellet' ? 1.5 : src === 'blast' ? 1.6 : clamp(.75 + .4 * pw, .85, 1.7); if (dir) { this.knock(q, dir, pw); if (q.hp > 0 && k > 0 && pt) g.debris.chip(q, this.s.scale, pt, dir, pw, this.r.skin); }
+    this.force = src === 'pellet' ? 1.5 : src === 'blast' ? 1.6 : clamp(.75 + .4 * pw, .85, 1.7); if (dir && k > 0) { this.knock(q, dir, pw); if (q.hp > 0 && pt) g.debris.chip(q, this.s.scale || 1, pt, dir, pw, this.r.skin); }
     if (this.wind) { this.hurtIn += k; const need = this.need ?? { crab: 0, hound: 3, heron: 2.5, bull: 7, giant: 8, swift: 0, plate: 0 }[this.kind]; const right = this.hotq ? q === this.hotq : this.kind !== 'giant' || this.fist && /fist|fore|arm/.test(q.d.name) || !this.fist; if (need > 0 && right && this.hurtIn >= need * (this.tough || 1) && this.st !== 'stun') this.interrupt(); }
     if (q.hp <= 0) { if (q.d.vital) this.die(false, dir, pt); else this.lose(q, dir); }
   }
@@ -324,7 +324,7 @@ export class Game {
     // bolts
     this.bolts = this.bolts.filter((b) => {
       const len = b.sp * dt; let hit = null, best = len; for (const c of this.cs) { const h = c.hit(b.p, b.d, best, b.pad); if (h) { hit = h; best = h.t; } }
-      let gi = -1; this.gobs.forEach((q, i) => { if (q.back || q.violet) return; A.copy(q.p).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(q.p) < q.r + (b.gun === 0 ? .17 : .14)) { gi = i; best = t; hit = null; } });
+      let gi = -1; this.gobs.forEach((q, i) => { if (q.back || q.violet) return; A.copy(q.p).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(q.p) < q.r + (b.gun === 0 ? .155 : .14)) { gi = i; best = t; hit = null; } });
       let hi = -1; this.hearts.forEach((q, i) => { A.copy(q.p).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(q.p) < q.r + .13) { hi = i; best = t; hit = null; gi = -1; } });
       for (const r of this.rings) { if (r.broke || r.r < .8) continue; A.copy(r.f).sub(b.p); const t = clamp(A.dot(b.d), 0, best); if (B.copy(b.p).addScaledVector(b.d, t).distanceTo(r.f) < .5) { r.broke = true; this.fx.burst(r.f, 26, 4.5); this.fx.flash(r.f, 1.6); this.fx.ring(r.f, 1.6); this.audio.shatter(r.f, 1.6); this.score(120, r.f); this.bonus.gain(.2); this.ui.pop(r.f.clone().setY(.9), 'WAVE BROKEN!', '#ffc04a', 1.1); if (!b.shot.hit) { b.shot.hit = true; this.hits++; } return false; } }
       const jar = this.bonus.struck(b.p, b.d, best); if (jar) { if (!b.shot.hit) { b.shot.hit = true; this.hits++; } this.bonus.take(jar.j); return false; }
