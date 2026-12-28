@@ -1,0 +1,15 @@
+job 35: summit/dusksky.py --q 2
+exit 0 after 110 s
+
+00:01.297  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+D:\git-home\kiln-render\art\summit/dusksky.py:43: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  sc = bpy.context.scene; wd = bpy.data.worlds.new('dusk'); sc.world = wd; wd.use_nodes = True; nt = wd.node_tree
+D:\git-home\kiln-render\art\summit/dusksky.py:51: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new('cirrus'); m.use_nodes = True; nt = m.node_tree; g = G(nt); b = nt.nodes['Principled BSDF']; Q = g.coord('Object')
+clouds 31 1751206
+01:07.266  render           | Saved: 'D:\git-home\kiln-render\.tmp\dusk_full.exr'
+rendered D:\git-home\kiln-render\.tmp/dusk_full.exr 56.8 s
+zenith [0.03167725 0.03341675 0.14282227] ahead 20 [0.0645752  0.04971313 0.18920898] max 652.5
+  kenv env5.kenv 1024 KB
+  cube ktx sky5.ktx2 2552 KB
