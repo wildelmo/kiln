@@ -23,6 +23,7 @@ export const U = {
   uSeaY: { value: -.55 },                                // where drowned things turn green
   uDusk: { value: 0 },
   uLook: { value: 0 },                                   // 1 = the weathered, filmic look; 0 = the bright original
+  uOrg: { value: new THREE.Vector3() },                  // where the world's origin has got to, when the scenery travels past the player (the ride)
 };
 
 export const COMMON = /* glsl */`
@@ -74,7 +75,7 @@ const FRAG = /* glsl */`
   #else
   #define RELIEF .006
   #endif
-  uniform float uTime,uEncode,uPulse,uSeaY; uniform vec3 uSun,uSunC,uAmbLo,uAmbHi; uniform vec4 uFog; uniform sampler2D uTex,uDrip,uPaint; uniform samplerCube uEnv;
+  uniform float uTime,uEncode,uPulse,uSeaY; uniform vec3 uSun,uSunC,uAmbLo,uAmbHi,uOrg; uniform vec4 uFog; uniform sampler2D uTex,uDrip,uPaint; uniform samplerCube uEnv;
   uniform sampler2DShadow uShadow;
   #ifdef FLOOR
   uniform sampler2D uFloorTex;
@@ -129,7 +130,7 @@ const FRAG = /* glsl */`
       patchy = texture2D(uTex, vUv*.9+.37).b;
     #else
     { // weather: big soft patches of age, soot in the hollows, glaze gone deep and uneven
-      vec4 bt = texture2D(uTex, vW.xz*.031+vW.y*.023); float big = bt.b, big2 = bt.g*.5+bt.b*.5;
+      vec3 wo = vW-uOrg; vec4 bt = texture2D(uTex, wo.xz*.031+wo.y*.023); float big = bt.b, big2 = bt.g*.5+bt.b*.5;
       body = mix(body, body*vec3(.80,.74,.64)*(.50+.75*big), uLook);
       body = mix(body, body*vec3(.62,.60,.52), uLook*smoothstep(.52,.36,big2));
       glz = mix(glz, (mix(vec3(dot(glz,vec3(.3,.5,.2))),glz,.75)*vec3(.50,.58,.66)+vec3(.0,.004,.014))*(.40+.8*big), uLook);
@@ -240,7 +241,7 @@ const FRAG = /* glsl */`
       c = mix(c, uFog.rgb, clamp(fg*.55*uFog.a,0.,1.));
       // drowned pottery takes the colour of the water
       float dep = smoothstep(uSeaY,uSeaY-2.45,vW.y);
-      if (vW.y<uSeaY){ float ca=texture2D(uTex,vW.xz*.16+uTime*.012).a; c = mix(c*vec3(.45,.95,.95)+vec3(.05,.35,.33)*ca*(1.-dep), vec3(.012,.27,.33), dep*.88); }
+      if (vW.y<uSeaY){ float ca=texture2D(uTex,(vW.xz-uOrg.xz)*.16+uTime*.012).a; c = mix(c*vec3(.45,.95,.95)+vec3(.05,.35,.33)*ca*(1.-dep), vec3(.012,.27,.33), dep*.88); }
     #endif
     if (uEncode>.5) c = toSRGB(tonemap(c)); else c = clamp(c,0.,60.); // one bad texel would smear through every reflection
     gl_FragColor = vec4(c,1.);
