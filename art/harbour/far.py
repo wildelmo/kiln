@@ -85,7 +85,7 @@ def vessel(name, x, y, z0, r, h, seed=0, kind='cup', flare=.14, seg=96, scroll=T
     o = lathe(name, prof, seg, smooth_n=44, uv_scale=1 / L, wob=wob); o.data.materials.append(porcelain(name, img, s=r * .45, gold=gold))
     vp(o, 'streak', lambda p, n: max(0., 1 - (h - p.z) / (h * .8)) * (1. if math.hypot(p.x, p.y) > r * .5 else 0.)); vp(o, 'moss', lambda p, n: max((1.6 - p.z) / 2.2 + .2, (p.z - h + .2) * 2.5 if math.hypot(p.x, p.y) < r * .97 else 0.))
     o['rsea'] = float(np.interp(SEA - z0, pc[:14, 1], pc[:14, 0])) if z0 < SEA else 0.
-    o.location = (x, y, z0); return o, z0 + h - .7 - .03 * h, r * .93
+    o.location = (x, y, z0); return (o, z0 + h - .6, r * .56) if kind == 'jar' else (o, z0 + h - .7 - .03 * h, r * .93)       # a jar's deck is the floor of its narrow mouth
 
 
 PROTO = {}
