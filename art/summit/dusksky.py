@@ -6,7 +6,7 @@ Writes the display cube sky5.ktx2 and a first light probe env5.kenv.
   bl/bin/python dusksky.py [--q 4] [--bare] [--sky]      (--bare: no clouds; --sky: no land)"""
 import sys, math, random, os
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..')); sys.path.insert(0, os.path.join(HERE, '..', 'harbour'))
-import bpy, numpy as np
+import bpy, bmesh, numpy as np
 from kit import *
 from world import *
 import dusk
@@ -20,8 +20,9 @@ SEA5 = world_sea = -.62 - S0[2]   # so the sea lies this far under the plate (ga
 SUN_EL = dusk.SKY['elev']         # where the painted sun stands
 
 
-def sky_sun():
-    s = sun_dir(); h = math.hypot(s.x, s.y); return np.array([s.x / h * math.cos(SUN_EL), s.y / h * math.cos(SUN_EL), math.sin(SUN_EL)])
+def sky_sun(el=SUN_EL):
+    """Toward the painted sun (not the modelling light: see dusk.py)."""
+    a = dusk.SKY['az']; return np.array([math.sin(a) * math.cos(el), math.cos(a) * math.cos(el), math.sin(el)])
 
 
 def paint(D):
@@ -54,7 +55,7 @@ def cirrus():
     m = bpy.data.materials.new('cirrus'); m.use_nodes = True; nt = m.node_tree; g = G(nt); b = nt.nodes['Principled BSDF']; Q = g.coord('Object')
     P = g.mapping(Q, scale=(1 / 9000., 1 / 50000., 1), rot=(0, 0, .35)); w = g.vm('ADD', P, g.vm('SCALE', g.noise(P, 1.2, 3, .6, out='Color'), scale=.55))
     a = g.ss(g.noise(w, 2.4, 6, .68), .50, .80) * g.ss(g.noise(g.vm('SCALE', Q, scale=1 / 30000.), 1., 2, .5), .40, .68) * .62
-    s = sun_dir(); k = g.ss(g.vm('DOT_PRODUCT', Q, (s.x / 60000., s.y / 60000., 0), out='Value'), -.7, .9)                       # 0 far from the sun, 1 over it
+    s = sky_sun(0.); k = g.ss(g.vm('DOT_PRODUCT', Q, (s[0] / 60000., s[1] / 60000., 0), out='Value'), -.7, .9)                       # 0 far from the sun, 1 over it
     b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Roughness'].default_value = 1.
     nt.links.new(a.s, b.inputs['Alpha']); nt.links.new(g.mix(k, (.34, .13, .22), (1.9, .62, .20)).s, b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1.
     o.data.materials.append(m); o.visible_shadow = False; return o
@@ -63,7 +64,7 @@ def cirrus():
 def clouds(seed=11):
     """Cumulus in three ranks: a few close enough to tower over the terrace on either hand, a bank piled along the far horizon,
     and nothing but distance straight ahead, where the giant's head has to read against clean sky. The sun's own quarter stays clear."""
-    R = random.Random(seed); out = []; saz = math.atan2(sun_dir().x, sun_dir().y); sep = lambda a, b: abs((a - b + math.pi) % math.tau - math.pi)
+    R = random.Random(seed); out = []; saz = dusk.SKY['az']; sep = lambda a, b: abs((a - b + math.pi) % math.tau - math.pi)
     def put(az, d, sz, i):
         sx = sz * R.uniform(1.9, 2.7); sy = sx * R.uniform(.6, .85)
         out.append(day.cumulus('cu%d' % i, (math.sin(az) * d, math.cos(az) * d, 1150 + R.uniform(-60, 60)), (sx, sy, sz), seed * 31 + i, 2 + int(sz / 600)))
@@ -83,7 +84,7 @@ def dusk_haze(m):
     """Air at this hour takes its colour from where you look: toward the sun it glows, away from it it is the violet of the sky's own shadow.
     Stands in for far.haze, so everything far.py builds fades into this sky and not into the harbour's afternoon."""
     nt = m.node_tree; g = G(nt); out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'); src = out.inputs[0].links[0].from_socket
-    d = V(g, g.n('ShaderNodeCameraData').outputs['View Distance']); f = 1 - g.m('POWER', math.exp(-.0006), d); sn = sky_sun(); h = math.hypot(sn[0], sn[1])
+    d = V(g, g.n('ShaderNodeCameraData').outputs['View Distance']); f = 1 - g.m('POWER', math.exp(-.0009), d); sn = sky_sun(); h = math.hypot(sn[0], sn[1])
     k = (g.vm('DOT_PRODUCT', g.geo('Incoming'), (-sn[0] / h, -sn[1] / h, 0), out='Value') * .5 + .5).sat() ** 2.2
     em = g.n('ShaderNodeEmission'); nt.links.new(g.mix(k, (.13, .10, .30), (1.15, .24, .05)).s, em.inputs[0]); mx = g.n('ShaderNodeMixShader'); g.set(mx.inputs[0], f)
     nt.links.new(src, mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], out.inputs[0]); return m
@@ -115,12 +116,32 @@ def world(seed=5):
     print('towers', len(vs), 'town', far.town(R, tops)); foam = far.plain('foam5', (.9, .93, .93), .9, .05)
     for o in vs:
         bpy.ops.mesh.primitive_torus_add(major_radius=o['rsea'] + 1., minor_radius=1.6, major_segments=96, minor_segments=6, location=(o.location.x, o.location.y, -.54)); bpy.context.object.scale = (1, 1, .3); bpy.context.object.data.materials.append(foam)
+    # lamps: on every tower's crown, and on the four terraces of the kiln mountain
+    lanterns(R, [(x, y, tz, tr, int(40 + tr * 1.2)) for x, y, tz, tr, _ in tops], 1.4); lanterns(R, [(34, 128, 16.6, 52, 70), (40, 134, 32., 40, 50), (44, 138, 44., 28, 32), (42, 140, 50.5, 17, 14)], .7)
     for o in set(bpy.data.objects) - before:
         if o.parent is None: o.location = (o.location.x - S0[0], o.location.y - S0[1], o.location.z - S0[2])
 
 
+def lanterns(R, spots, k=1.):
+    """Lamps lit in the towns as the light goes: spots = [(x, y, z, radius of the terrace, how many)]. They are what tells the eye how big the towers are."""
+    bm = bmesh.new()
+    for x, y, z, r, n in spots:
+        for i in range(n):
+            a = R.uniform(0, math.tau); q = r * (1.02 if R.random() < .35 else math.sqrt(R.uniform(.05, 1.))); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=R.uniform(.45, .8) * k, matrix=Matrix.Translation((x + math.sin(a) * q, y + math.cos(a) * q, z + R.uniform(1.5, 7.))))
+    o = new_obj('lanterns', bm); m = bpy.data.materials.new('lantern'); m.use_nodes = True; e = m.node_tree.nodes['Principled BSDF']
+    e.inputs['Base Color'].default_value = (0, 0, 0, 1); e.inputs['Emission Color'].default_value = (1., .50, .14, 1); e.inputs['Emission Strength'].default_value = 30.; o.data.materials.append(m)
+    for kk in ('visible_diffuse', 'visible_glossy', 'visible_shadow'): setattr(o, kk, False)
+    return o
+
+
 def sea_plane():
-    o = day.sea_plane(); o.location.z = SEA5; return o
+    """The open sea from a height. Smooth, it mirrored every cloud and tower and turned the archipelago into china on a table: a long
+    swell with a chop on it breaks the reflections into a sheen and leaves the sun a road of glitter."""
+    bpy.ops.mesh.primitive_plane_add(size=120000, location=(0, 0, SEA5)); o = bpy.context.object; o.name = 'sea'
+    m = bpy.data.materials.new('sea5'); m.use_nodes = True; nt = m.node_tree; g = G(nt); b = nt.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (.006, .014, .040, 1); b.inputs['Roughness'].default_value = .27; b.inputs['IOR'].default_value = 1.33
+    P = g.coord('Object'); h = g.noise(g.mapping(P, scale=(.012, .020, 1)), 1., 4, .6) + g.noise(P, .16, 4, .62) * .25 + g.noise(P, .9, 3, .6) * .04
+    nt.links.new(g.bump(h, .8, 4.).s, b.inputs['Normal']); o.data.materials.append(m); return o
 
 
 def pano_dirs(w, h):
@@ -150,7 +171,7 @@ def write_sky(p, out, n):
 
 if __name__ == '__main__':
     q = int(sys.argv[sys.argv.index('--q') + 1]) if '--q' in sys.argv else 4; bare = '--bare' in sys.argv
-    sc = reset(48); firmament(); L = sun_lamp(3.2); L.data.color = (1., .42, .20)        # redder and weaker than the light on the terrace: cloud lit any brighter comes out cream, not rose
+    sc = reset(48); firmament(); L = sun_lamp(3.2); L.data.color = (1., .42, .20); L.rotation_euler = Vector(sky_sun(dusk.SKY['cloud_elev'])).to_track_quat('Z', 'Y').to_euler()   # the clouds' light: from the painted sun, redder and weaker than the terrace's (lit any brighter, cloud comes out cream, not rose)
     sea_plane(); cl = [] if bare else clouds()
     if '--sky' not in sys.argv: world()
     print('clouds', len(cl), sum(tris(o) for o in cl)); sc.cycles.volume_bounces = 10; sc.cycles.max_bounces = 12; sc.cycles.transparent_max_bounces = 16
