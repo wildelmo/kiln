@@ -1,0 +1,19 @@
+job 7: hound.py 
+exit 0 after 61 s
+
+00:01.078  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+hound tris 16710 {'body': 5494, 'tail': 680, 'neck': 796, 'head': 3722, 'jaw': 2144, 'leg0': 552, 'shin0': 416, 'leg1': 552, 'shin1': 416, 'leg2': 552, 'shin2': 416, 'leg3': 552, 'shin3': 416, '_swatch': 2}
+  bake EMIT x14 24spp 7.0s
+  bake EMIT x14 4spp 5.9s
+  bake EMIT x14 4spp 5.9s
+  bake EMIT x14 4spp 5.9s
+  bake NORMAL x14 4spp 5.8s
+  ktx hound_c.ktx2 692 KB
+  ktx hound_n.ktx2 790 KB
+  ktx hound_m.ktx2 672 KB
+  kmesh hound.kmesh: 13 meshes, 12367 verts, 16708 tris, 329 KB
+00:58.640  render           | Saved: 'D:\git-home\kiln-render\.tmp\hound_a.png'
+rendered D:\git-home\kiln-render\.tmp/hound_a.png 1.8 s
+01:00.375  render           | Saved: 'D:\git-home\kiln-render\.tmp\hound_b.png'
+rendered D:\git-home\kiln-render\.tmp/hound_b.png 1.7 s
