@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the site
         run: |
-          mkdir _site && cp -r index.html src vendor music assets next _site/
+          mkdir _site && cp -r index.html src vendor music sfx assets next _site/
           # Every deploy gives each script a new address (an import map sends ./src/x.js to ./src/x.js?v=<commit>),
           # so a refresh can never mix scripts cached from the last deploy with new ones. Art files keep their addresses.
           v=${GITHUB_SHA::8}
