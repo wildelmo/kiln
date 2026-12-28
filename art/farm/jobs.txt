@@ -28,3 +28,9 @@
 26 ship
 27 harbour/band.py --q 1
 28 ship
+29 colossus.py --look --a --b --x
+30 colossus.py --look --a --b --x
+31 colossus.py
+32 ship
+33 colossus.py
+34 ship

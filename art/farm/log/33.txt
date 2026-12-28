@@ -1,0 +1,29 @@
+job 33: colossus.py 
+exit 0 after 179 s
+
+00:01.047  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+[   7.8s] torso
+[  12.0s] chest
+[  12.8s] hips
+[  14.0s] head
+[  16.9s] arm
+[  21.8s] hand
+[  23.5s] stump
+tris 94348 {'torso': 26620, 'plateA': 1188, 'plateB': 476, 'plateC': 490, 'heart': 320, 'hips': 4220, 'head': 3682, 'fire': 896, 'shellA': 642, 'shellB': 1108, 'armR': 7960, 'foreR': 7224, 'handR': 21948, 'f0a': 1320, 'f0b': 4, 'f1a': 1334, 'f1b': 1676, 'f2a': 1324, 'f2b': 1676, 'f3a': 1342, 'f3b': 1664, 'f4a': 1264, 'f4b': 1676, 'armL': 4294}
+[  23.5s] bake: 94350 tris
+[  35.2s] unwrapped
+  bake EMIT x25 24spp 22.9s
+[  58.2s] wear maps
+  bake EMIT x25 4spp 21.8s
+  bake EMIT x25 4spp 21.4s
+  bake EMIT x25 4spp 21.5s
+  bake NORMAL x25 4spp 20.8s
+[ 144.3s] baked
+  ktx colossus_c.ktx2 2116 KB
+  ktx colossus_n.ktx2 2710 KB
+  ktx colossus_m.ktx2 2131 KB
+  kmesh colossus.kmesh: 24 meshes, 71378 verts, 94348 tris, 1881 KB
+[ 176.6s] shipped
+02:58.938  render           | Saved: 'D:\git-home\kiln-render\.tmp\colossus_bake.png'
+rendered D:\git-home\kiln-render\.tmp/colossus_bake.png 1.6 s

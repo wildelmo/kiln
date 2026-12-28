@@ -203,11 +203,12 @@ def blob(name, r=1.0, sub=3, noise_amp=.25, noise_scale=1.5, seed=0, scale=(1, 1
     bm.normal_update(); return new_obj(name, bm)
 
 
-def sculpt(name, balls, res=.05, voxel=None, relax=6, tris_max=None, noise_amp=0., noise_scale=1., seed=0):
+def sculpt(name, balls, res=.05, voxel=None, relax=6, tris_max=None, noise_amp=0., noise_scale=1., seed=0, melt=1.):
     """Model a soft form as a sculptor builds it up in clay: balls = [(x, y, z, rx, ry, rz[, (ex, ey, ez)])], ellipsoids given by their
     half-axes (and an optional rotation, Euler radians) that melt into one another where they meet. A negative rx carves instead.
-    The surface of a ball on its own lies on those half-axes."""
-    thr, stiff = .6, 2.; f = math.sqrt(1 - (thr / stiff) ** (1 / 3))
+    The surface of a ball on its own lies on those half-axes. melt: 1 = the masses run together like wet clay, 0 = they stay distinct
+    with a crease between them (muscle laid on muscle)."""
+    f = .90 - .325 * melt; stiff = 8.; thr = stiff * (1 - f * f) ** 3
     mb = bpy.data.metaballs.new(name); mb.resolution = res; mb.render_resolution = res; mb.threshold = thr
     for b in balls:
         e = mb.elements.new(type='ELLIPSOID'); e.co = b[:3]; neg = b[3] < 0; rx, ry, rz = abs(b[3]), b[4], b[5]; m = max(rx, ry, rz)
@@ -247,6 +248,13 @@ def loft(name, rings, seg=28, sub=5, cap=True, twist=0.):
         for i in range(seg): i2 = (i + 1) % seg; bm.faces.new((out[j][i], out[j][i2], out[j + 1][i2], out[j + 1][i]))
     if cap: bm.faces.new(reversed(out[0])); bm.faces.new(out[-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); o = new_obj(name, bm); smooth(o); return o
+
+
+def ring(name, c, axis, a, b, t, seg=40, flat=1.):
+    """A rolled rim, as on the lip of a jar: a band of thickness t round an ellipse with half-axes a and b, standing across `axis`."""
+    ell = lambda w: 1. / math.sqrt((math.cos(w) / a) ** 2 + (math.sin(w) / b) ** 2)
+    o = lathe(name, [(1. + math.cos(i / 10 * TAU) * t / a, math.sin(i / 10 * TAU) * t * flat) for i in range(11)], seg, warp=lambda w, r, z, j, i: ((ell(w) + (r - 1.) * a), z))
+    o.rotation_euler = Vector(axis).normalized().to_track_quat('Z', 'Y').to_euler(); o.location = c; apply_xf(o); return smooth(o) or o
 
 
 def boolean(o, cutter, op='DIFFERENCE', solver='EXACT', keep=False):
