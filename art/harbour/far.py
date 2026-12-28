@@ -60,8 +60,11 @@ def lava_mat(name, gain=4.):
     m, g = mats.new_mat(name); P = g.coord('Object'); x, y, z = g.xyz(P)
     w = g.vm('ADD', g.vec(x * .5, y * .5, z * .12), g.vm('SCALE', g.noise(P, .4, 3, .6, out='Color'), scale=.6)); n = g.noise(w, 1.2, 5, .65); crust = g.ss(n, .53, .63)
     run = g.ss(g.noise(g.vm('ADD', w, g.vec(7.3, 1.9, 4.1)), .75, 3, .55), .30, .70)                   # hot runs and cooler ones, drawn out down the fall
-    heat = g.ramp((1 - crust) * (.20 + .80 * run), [(0., (.010, .0004, 0.)), (.22, (.10, .006, .0003)), (.50, (.62, .028, .001)), (.80, (.85, .060, .003)), (1., (1., .16, .025))])
-    ch = dict(base=(.03, .025, .02), rough=.7, metal=0., emit=g.m('ADD', gain, 0.), emit_gain=1., emit_col=heat)
+    f = (1 - crust) * (.20 + .80 * run)
+    heat = g.ramp(f, [(0., (.010, .0004, 0.)), (.22, (.10, .006, .0003)), (.50, (.62, .028, .001)), (.80, (.85, .060, .003)), (1., (1., .16, .025))])
+    cast = g.ramp(f, [(0., (0., 0., 0.)), (.5, (.34, .11, .025)), (1., (.48, .19, .05))])                  # what it throws on the walls round it: orange and weaker (the pure colour it shows the eye lit the town pink)
+    cam = g.n('ShaderNodeLightPath').outputs['Is Camera Ray']; col = g.n('ShaderNodeMix', data_type='RGBA'); g.t.links.new(cam, col.inputs[0]); g.set(col.inputs[6], cast); g.set(col.inputs[7], heat)
+    ch = dict(base=(.03, .025, .02), rough=.7, metal=0., emit=g.m('ADD', gain, 0.), emit_gain=1., emit_col=type(heat)(g, col.outputs[2]))
     return mats.finish(m, g, ch)
 
 
