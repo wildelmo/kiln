@@ -1,0 +1,17 @@
+job 6: bull.py --final
+exit 0 after 106 s
+
+00:01.063  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+bull tris 20744 {'body': 10228, 'lid': 1514, 'hornL': 918, 'hornR': 1112, 'leg0': 872, 'foot0': 874, 'leg1': 872, 'foot1': 864, 'leg2': 872, 'foot2': 874, 'leg3': 872, 'foot3': 870, '_swatch': 2}
+  bake EMIT x13 24spp 11.5s
+  bake EMIT x13 4spp 10.4s
+  bake EMIT x13 4spp 10.5s
+  bake EMIT x13 4spp 10.4s
+  bake NORMAL x13 4spp 10.8s
+  ktx bull_c.ktx2 2200 KB
+  ktx bull_n.ktx2 2965 KB
+  ktx bull_m.ktx2 2388 KB
+  kmesh bull.kmesh: 12 meshes, 15451 verts, 20742 tris, 410 KB
+01:45.422  render           | Saved: 'D:\git-home\kiln-render\.tmp\bull_a.png'
+rendered D:\git-home\kiln-render\.tmp/bull_a.png 1.8 s
