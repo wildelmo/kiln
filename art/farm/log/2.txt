@@ -1,0 +1,14 @@
+job 2: harbour/band.py --q 1
+exit 1 after 111 s
+
+00:01.281  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+cycles device OPTIX NVIDIA GeForce RTX 3080
+town 550
+Traceback (most recent call last):
+  File "D:\git-home\kiln-render\art\harbour/band.py", line 12, in <module>
+    sc = reset(48); sky_world(); sun_lamp(); far.build()
+                                             ~~~~~~~~~^^
+  File "D:\git-home\kiln-render\art\harbour\far.py", line 235, in build
+    tx, ty = math.cos(ang - .25), math.sin(ang - .25)                 # along the rims, across the flow
+                      ^^^
+NameError: name 'ang' is not defined. Did you mean: 'any'?
