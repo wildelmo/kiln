@@ -106,7 +106,7 @@ const SET_FRAG = /* glsl */`
 const SEA_VERT = /* glsl */`varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const SEA_FRAG = /* glsl */`
   precision highp float;
-  uniform samplerCube uEnv; uniform sampler2D uWat; uniform vec3 uSun,uSunC; uniform float uTime,uSunK,uEncode;
+  uniform samplerCube uEnv; uniform sampler2D uWat,uFoam; uniform vec3 uSun,uSunC; uniform float uTime,uSunK,uEncode;
   varying vec3 vW;
   ${COMMON} ${LIGHT}
   void main(){
@@ -121,6 +121,11 @@ const SEA_FRAG = /* glsl */`
     float deep=smoothstep(22.,55.,length(p)), face=clamp(dot(g,V.xz)*2.+.5,0.,1.);                       // past the shelf the bottom is out of sight
     c+=mix(vec3(.004,.040,.090),vec3(.006,.075,.115),face)*(1.-F)*deep;                                  // light comes back through the faces of waves turned toward you
     float edge=1.-smoothstep(300.,440.,dist), al=mix(F,1.,deep)*edge;
+    // where the sea meets a wall it laps and leaves foam: a bright line that breathes with the swell, and lace drifting off it (art/harbour/foam.py: 80 m square about x 0, z -20)
+    float fd=texture2D(uFoam,(p-vec2(0.,-20.))*.0125+.5).r;
+    if (fd<.99) { float fn=texture2D(uWat,p*.23+uTime*vec2(.013,-.009)).a, net=texture2D(uWat,p*.47+uTime*vec2(.010,.006)).b, swell=.5+.5*sin(uTime*.8+dot(p,vec2(.9,.6)));   // the caustic net doubles as foam lace
+      float w=.06+.07*swell, line=1.-smoothstep(w*.4,w,fd+(fn-.5)*.07), reach=1.-smoothstep(.04,.26+.22*swell,fd+(fn-.5)*.22), f=clamp(line+reach*smoothstep(.20,.42,net)*.85,0.,1.)*near;
+      c=mix(c,vec3(.90,.95,.97)*(uSunC*uSunK*.34+.26),f); al+=(1.-al)*f*.94; }
     gl_FragColor=vec4(toSRGB(tonemap(c))*edge,al);
   }`;
 const SKY_VERT = /* glsl */`varying vec3 vD; void main(){ vD=position; gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww; }`;
@@ -203,7 +208,7 @@ const POT_FRAG = /* glsl */`
     gl_FragColor=vec4(c,1.);
   }`;
 
-export const AU = { uEnvLod: { value: 6.5 }, uIrrLod: { value: 7. }, uSunK: { value: .42 }, uSea: { value: -999 }, uWat: { value: null }, uDet: { value: null }, uFloorL: { value: null }, uFloorK: { value: 0 } };
+export const AU = { uEnvLod: { value: 6.5 }, uIrrLod: { value: 7. }, uSunK: { value: .42 }, uSea: { value: -999 }, uWat: { value: null }, uFoam: { value: null }, uDet: { value: null }, uFloorL: { value: null }, uFloorK: { value: 0 } };
 // level i lights its creatures from a baked probe (art places) or from the cube the old renderer photographs
 export function probe(o) { const baked = !!o.env; AU.uEnvLod.value = baked ? 5 : 6.5; AU.uIrrLod.value = baked ? 6 : 7; AU.uFloorL.value = o.floorL || null; AU.uFloorK.value = o.floorK || 0; }
 export function setMat(set, light, defines = {}) {

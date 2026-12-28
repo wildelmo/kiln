@@ -6,14 +6,14 @@ import { ART, AU, loadTex, loadSet, loadMeshes, loadEnv, loadCube, setMat, seaMa
 let A = null;
 export async function loadHarbour() {
   const lin = (n, wrap) => loadTex(n).then((t) => { if (wrap) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; } return t; });
-  const [fm, dm, bm, fs, ds, fl, dl, bl, wat, sky, env, band, b0, b1, rm, rs, rl, det] = await Promise.all([loadMeshes('floor'), loadMeshes('dock'), loadMeshes('bed'), loadSet('floor'), loadSet('dock'),
-    lin('floor_l'), lin('dock_l'), lin('bed_l'), lin('water', true), loadCube('sky'), loadEnv('env'), loadMeshes('band'), lin('band0'), lin('band1'), loadMeshes('reef'), loadSet('reef'), lin('reef_l'), lin('glaze', true)]);
-  A = { fm, dm, bm, fs, ds, fl, dl, bl, wat, sky, env, band, b0, b1, rm, rs, rl, det };
+  const [fm, dm, bm, fs, ds, fl, dl, bl, wat, sky, env, band, b0, b1, rm, rs, rl, det, foam] = await Promise.all([loadMeshes('floor'), loadMeshes('dock'), loadMeshes('bed'), loadSet('floor'), loadSet('dock'),
+    lin('floor_l'), lin('dock_l'), lin('bed_l'), lin('water', true), loadCube('sky'), loadEnv('env'), loadMeshes('band'), lin('band0'), lin('band1'), loadMeshes('reef'), loadSet('reef'), lin('reef_l'), lin('glaze', true), lin('foam')]);
+  A = { fm, dm, bm, fs, ds, fl, dl, bl, wat, sky, env, band, b0, b1, rm, rs, rl, det, foam };
 }
 
 function harbour() {
   const home = new THREE.Group(), add = (g, m, order) => { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = order; home.add(o); return o; };
-  AU.uWat.value = A.wat; AU.uSea.value = -.62; AU.uDet.value = A.det;
+  AU.uWat.value = A.wat; AU.uSea.value = -.62; AU.uDet.value = A.det; AU.uFoam.value = A.foam;
   add(A.fm.floor, setMat(A.fs, A.fl, { DETAIL: 1 }), 2); add(A.dm.dock, setMat(A.ds, A.dl), 3); add(A.bm.bed, setMat(null, A.bl, { BED: 1 }), 3); add(A.rm.reef, setMat(A.rs, A.rl), 3);
   const sky = add(new THREE.BoxGeometry(2, 2, 2), skyCubeMat(A.sky), 4); sky.frustumCulled = false;
   const wg = new THREE.PlaneGeometry(900, 900, 1, 1); wg.rotateX(-Math.PI / 2); const sea = add(wg, seaMat(), 5); sea.position.y = -.62; sea.updateMatrix();
