@@ -22,19 +22,19 @@ SH = Vector((-20., 0., 22.)); SHL = Vector((20., 0., 22.)); HEAD = Vector((0., -
 RA = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))                             # the arm as modelled (out in front, palm down) -> as rigged (down, palm forward)
 SD = Vector((.80, -.30, .52)).normalized(); RL = SD.rotation_difference(Vector((0, 0, -1))).to_matrix()    # the stump as modelled (lifted) -> down
 white = dict(body=(.60, .54, .47), glaze=(.83, .79, .70), glaze_attr='glaze', soot_attr='soot', drip=.05, drip_scale=8., craze=62. if LOOK else 0., craze_stain=.55, craze_cover=.16, craze_w=.022, wear=.8, grime=.6,
-             rings=0., gloss=.07, gold_attr='gold', crack=2.6, speck=.6, scale=S, pour_attr='pour', pour_k=(5.4, 4.0, 1.55), pour_drip=.06)
+             rings=0., gloss=.07, gold_attr='gold', crack=2.6, speck=.6, scale=S, pour_attr='pour', pour_k=(5.4, 4.0, 1.55), pour_drip=.045)
 m_out = mats.ceramic('co_out', U, hot_attr=None, crack_seed=3., **white)
 m_arm = mats.ceramic('co_arm', U, hot_attr=None, crack_seed=5., frame=RA.transposed().to_euler('XYZ'), **white)
 m_stump = mats.ceramic('co_stump', U, hot_attr=None, crack_seed=7., frame=RL.transposed().to_euler('XYZ'), **white)
 m_in = mats.ceramic('co_in', U, body=(.085, .06, .05), glaze_attr=None, glazed=0., rings=30., grime=.6, hot_attr='hot', skin=0., scale=S)
 m_brk = mats.ceramic('co_break', U, body=(.64, .58, .50), glaze_attr=None, glazed=0., rings=0., grime=.3, hot_attr='hot', skin=0., speck=1., scale=S)
-m_lava = mats.lava('co_lava', U, crust=.42, scale=S * .16); m_coal = mats.lava('co_coal', U, crust=.9, scale=S * .40, gain=.8)
+m_lava = mats.lava('co_lava', U, crust=.42, scale=S * .16); m_coal = mats.lava('co_coal', U, crust=1.15, scale=S * .25, gain=.5)
 m_blue = mats.ceramic('co_blue', U, body=(.60, .54, .47), glaze=(.030, .050, .30), glaze_thin=(.10, .20, .62), glaze_deep=(.010, .014, .10), glaze_attr=None, glazed=1., craze=0., craze_stain=0., rings=0., gloss=.05, hot_attr=None, scale=S)
 m_gold = mats.simple('co_gold', U, base=(.86, .62, .25), rough=.34, metal=1., grime=.3, wear=.2, scale=S)
 m_cut = bpy.data.materials.new('co_cut'); m_hole = bpy.data.materials.new('co_hole')
 
 
-def attrs(o, glaze=lambda p, n: 1., soot=lambda p, n: 0., hot=lambda p, n: 0., gold=lambda p, n: 1., pour=lambda p, n: -1.):
+def attrs(o, glaze=lambda p, n: 1., soot=lambda p, n: 0., hot=lambda p, n: 0., gold=lambda p, n: 1., pour=lambda p, n: -4.):          # -4: far enough from the pour that no tear of it reaches
     paint(o, 'glaze', glaze); paint(o, 'soot', soot); paint(o, 'hot', hot); paint(o, 'gold', gold); paint(o, 'pour', pour); return o
 def wave(a, k, ph=0.): return max(0., math.sin(a * k + ph)) ** 5
 def mat(o, *ms):
@@ -101,8 +101,8 @@ HEART = Vector((0., -7.4, 15.4)); cap = dup(torso, 'cap'); cut(cap, xf(blob('c',
 cut(torso, xf(blob('c', 5.6, 3, .14, .3, 62, scale=(1., .95, 1.05)), loc=HEART + Vector((0, -1.6, 0))), m_hole)
 c1, n1 = HEART + Vector((.9, 0, 0)), Vector((1., 0, .14)); c2, n2 = HEART + Vector((0, 0, -.4)), Vector((-.10, 0, 1.))
 pA = dup(cap, 'plateA'); cut(pA, half(c1, n1)); pB = dup(cap, 'plateB'); cut(pB, half(c1, -n1)); cut(pB, half(c2, -n2)); pC = cap; cut(pC, half(c1, -n1)); cut(pC, half(c2, n2))
-tongue = lambda p: 21.4 - 8.5 * wave(math.atan2(p.x, -p.y), 5.5, .8) - 4.5 * wave(math.atan2(p.x, -p.y), 9., 2.1) - 1.2 * math.sin(p.x * .5)
-pour_t = lambda p, n: (p.z - tongue(p)) / 2.2 + max(0., n.z) * 1.2
+tongue = lambda p: 23.4 - 9.5 * wave(math.atan2(p.x, -p.y), 7., .8) - 5.5 * wave(math.atan2(p.x, -p.y), 11., 2.1) - .8 * math.sin(p.x * .5)        # poured over the shoulders only: it ran down the breast in a few long tongues
+pour_t = lambda p, n: (p.z - tongue(p)) / 2.2 + max(0., n.z) * .25
 for nm, o in (('plateA', pA), ('plateB', pB), ('plateC', pC)):
     mat(o, m_out, m_cut); v = [w.co for w in o.data.vertices]; c = sum(v, Vector()) / len(v)
     for w in o.data.vertices: w.co = c + (w.co - c) * .965 + Vector((0, -.22, 0))
@@ -158,10 +158,10 @@ for nm, o in (('shellA', sA), ('shellB', sB)):
 EL = SH + Vector((0, -26., 0)); WR = EL + Vector((0, -24., 0)); KN = WR + Vector((0, -11., .3))
 arm = sculpt('armR', [(SH.x - .6, -2.4, SH.z + 1.0, 6.8, 8.0, 5.9, (.22, 0, 0)), (SH.x + .9, -13.2, SH.z + 2.0, 4.1, 8.6, 3.7), (SH.x - .7, -12.5, SH.z - 1.7, 4.9, 9.8, 3.6), (SH.x, -20.8, SH.z, 3.9, 4.6, 3.7)],
              res=.4, relax=5, tris_max=5500, noise_amp=.07, noise_scale=.14, seed=5, melt=.4); mat(arm, m_arm)
-attrs(arm, pour=lambda p, n: (n.z - .15) * 3. + (p.y + 9.) * .12 + 1.2 * wave(p.y, .55, 1.) - .6)
+attrs(arm, pour=lambda p, n: (n.z - .35) * 3. + (p.y + 12.) * .16 + 1.0 * wave(p.y, .55, 1.) - .6)
 fore = sculpt('foreR', [(EL.x - .8, EL.y - 8.2, EL.z + .9, 4.5, 7.4, 4.3), (EL.x + .9, EL.y - 9., EL.z - .9, 4.3, 7.8, 4.1), (EL.x, EL.y - 16.5, EL.z, 3.9, 6., 3.2), (EL.x, EL.y - 21., EL.z, 3.7, 2.8, 2.6)],
               res=.4, relax=5, tris_max=4500, noise_amp=.07, noise_scale=.14, seed=6, melt=.4); mat(fore, m_arm)
-attrs(fore, pour=lambda p, n: (n.z - .3) * 3. + (p.y - EL.y + 9.) * .35 - .4)
+attrs(fore, pour=lambda p, n: (n.z - .55) * 3. + (p.y - EL.y + 5.) * .40 - .6)
 d1 = drips('dr', [(SH.x - 3.6, -5., 17.6, 5.2, .30), (SH.x + 1.8, -8.5, 17.9, 7.5, .34), (SH.x - 2.2, -12.5, 17.6, 4.2, .26), (SH.x + 2.9, -15.5, 18.2, 6.2, .30), (SH.x - .6, -19., 18.6, 3.4, .24)])
 d2 = drips('dr', [(EL.x + 1.6, EL.y - 5.5, 17.8, 5.6, .30), (EL.x - 2.4, EL.y - 8.5, 17.9, 3.6, .25), (EL.x + .4, EL.y - 11.5, 18.4, 4.6, .26)])
 part('armR', arm, SH, 'torso', tip=(0, 0, -26.), xform=XA, extra=[d1, rim('re', EL + Vector((0, 3.2, 0)), (0, 1, 0), 4.5, 4.4, .75), coal('ce', EL, 3.9, 84)])
@@ -203,7 +203,7 @@ qs = SD.to_track_quat('Y', 'Z').to_euler()
 st = sculpt('armL', [(*(SHL + SD * 2.2 + Vector((0, 0, .8))), 6.8, 7.2, 6.2), (*(SHL + SD * 11. + Vector((0, -.6, 1.0))), 4.2, 9.5, 3.7, tuple(qs)), (*(SHL + SD * 11.5 + Vector((0, .5, -1.2))), 4.7, 10.5, 3.5, tuple(qs)), (*(SHL + SD * 21.), 4.3, 4.3, 4.1)],
             res=.4, relax=5, tris_max=5000, noise_amp=.07, noise_scale=.14, seed=7, melt=.4)
 mat(st, m_stump); st = hollow(st, SHL + SD * 17.5, SD, 4.2, 9., 51, coal=.45)
-attrs(st, pour=lambda p, n: (n.z - .1) * 3. - (p - SHL).length * .16 + 1.4, soot=lambda p, n: max(0., 1 - (p - SHL - SD * 16.).length / 6.) * .7, hot=lambda p, n: max(0., 1 - (p - SHL - SD * 15.).length / 5.))
+attrs(st, pour=lambda p, n: (n.z - .3) * 3. - (p - SHL).length * .22 + 1.6, soot=lambda p, n: max(0., 1 - (p - SHL - SD * 16.).length / 6.) * .7, hot=lambda p, n: max(0., 1 - (p - SHL - SD * 15.).length / 5.))
 part('armL', st, SHL, 'torso', tip=(0, 0, -17.5), xform=XL); tick('stump')
 
 for o, *_ in PARTS.values():

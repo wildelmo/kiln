@@ -32,3 +32,5 @@
 30 colossus.py --look --a --b --x
 31 colossus.py
 32 ship
+33 colossus.py
+34 ship
