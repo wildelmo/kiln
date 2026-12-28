@@ -232,6 +232,7 @@ def build(seed=11):
     b = lathe('bottle', bprof, 64, smooth_n=40, uv_scale=1 / Lb); b.data.materials.append(porcelain('bottle', img, s=6.)); vp(b, 'streak', lambda p, n: .5); vp(b, 'moss', lambda p, n: 0.); b.location = (42, 140, m3[2]); objs.append(b)
     lv = lava_mat('lava', 5.5); bpy.ops.mesh.primitive_circle_add(vertices=24, radius=2.9, fill_type='NGON', location=(42, 140, m3[2] + 36.5)); bpy.context.object.data.materials.append(lava_mat('mouth', 8.))
     # lava: out of the bottle's foot, over each rim in turn, into the sea
+    ang = math.atan2(-(42 - 0), 140 + 3.4)                            # the side that faces the player
     tx, ty = math.cos(ang - .25), math.sin(ang - .25)                 # along the rims, across the flow
     def fall(pts, w, off=0., wig=0.):
         P = [(x + tx * (off + wig * math.sin(i * 1.7 + off)), y + ty * (off + wig * math.sin(i * 1.7 + off)), z, w * (1.25 if i % 4 == 1 else .8 if i % 4 == 3 else 1.)) for i, (x, y, z) in enumerate(pts)]
