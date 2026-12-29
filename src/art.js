@@ -196,8 +196,12 @@ const POT_FRAG = /* glsl */`
     #endif
     vec3 V=normalize(cameraPosition-vW); float nv=clamp(dot(N,V),0.,1.), nl=clamp(dot(N,uSun),0.,1.);
     float sh=1.; vec3 s=vS;
+    #ifndef GIANT
+    // (the Maker takes no shade from the sun's shadow map: his arm crosses its 26 m box at 22 m/s, and when the map is refreshed only every other frame
+    // (L.skip in look.js) a limb moving away from the sun shaded itself on each stale frame: the whole forearm flashed dark 36 times a second. He still casts)
     if (all(greaterThan(s,vec3(.002)))&&all(lessThan(s,vec3(.998)))) { const float o=.00055;
       sh=(texture(uShadow,vec3(s.xy+vec2(-o,-o),s.z))+texture(uShadow,vec3(s.xy+vec2(o,-o),s.z))+texture(uShadow,vec3(s.xy+vec2(-o,o),s.z))+texture(uShadow,vec3(s.xy+vec2(o,o),s.z)))*.25; }
+    #endif
     if (uFloorK>0.) { vec3 q=vW-uSun*(vW.y/uSun.y); if (dot(q.xz,q.xz)<61.) sh=min(sh,texture2D(uFloorL,q.xz*uFloorK+.5).a); }   // shade thrown by the scenery: read where this point's shadow would land on the floor
     vec3 sun=uSunC*uSunK*sh;
     vec3 irr=textureLod(uEnv,N,uIrrLod).rgb;
